@@ -1,0 +1,619 @@
+# The web shop as a data team runs it, from the source systems to the report, on files so that
+# it runs after a clone. The real project, in ../real, has the same tests in the same order on
+# PostgreSQL, MariaDB, Oracle, Databricks and a Power BI model; here they stand in as:
+#
+#   Orders system    the shop's orders, order lines and payments   data/shop
+#   Customer system  the shop's customers                          data/shop
+#   Product system   the shop's products                           data/shop
+#   Bronze           the lakehouse's bronze layer                  data/bronze (with two loads gone wrong)
+#   Silver           the lakehouse's silver layer                  data/silver
+#   Gold             the lakehouse's gold layer                    data/warehouse and data/gold
+#   Design           the tables each layer should hold              ../tables.csv
+#   The Power BI model has no stand-in data source: its tests run SQL on Gold, see the comments.
+#
+# The queries are DuckDB SQL; where they differ from the Databricks SQL of the real project,
+# it is the date and the table names.
+
+#====================  Data sources  ==============================================================#
+Data sources:
+- Name: Orders system
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: >
+    ../../../data/shop/orders.csv,
+    ../../../data/shop/order_lines.csv,
+    ../../../data/shop/payments.csv
+
+- Name: Customer system
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../../data/shop/customers.csv
+
+- Name: Product system
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../../data/shop/products.csv
+
+- Name: Bronze
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: data/bronze/*.csv
+
+- Name: Silver
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: data/silver/*.csv
+
+# The tables the design says each layer of the lakehouse holds.
+- Name: Design
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../tables.csv
+
+# The warehouse of data/warehouse is the gold layer; dim_product is the one table it lacks.
+- Name: Gold
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: >
+    ../../../data/warehouse/dim_customer.csv,
+    ../../../data/warehouse/fact_orders.csv,
+    ../../../data/warehouse/fact_order_lines.csv,
+    data/gold/dim_product.csv
+
+# One row per table of a layer: the templates of the Structure suite write a test for each.
+# The list is the design, a file in this sample's folder, and not the catalog of the lakehouse:
+# a table that is missing in the lakehouse still gets its test, and fails it.
+Queries:
+- Name: Bronze tables
+  Data source: Design
+  Query: SELECT table_name AS TABLE_NAME FROM "Design"."tables" WHERE layer = 'bronze' ORDER BY table_name
+
+- Name: Gold tables
+  Data source: Design
+  Query: SELECT table_name AS TABLE_NAME FROM "Design"."tables" WHERE layer = 'gold' ORDER BY table_name
+
+#====================  Output  ====================================================================#
+# Commented out so that the example runs on the Starter plan.
+# Output:
+# - Database: Results
+#   Table: public.cat_test_result
+# - Format: junit
+#   File: TestResults/cat-junit.xml
+
+#====================  Tests  =====================================================================#
+Tests:
+#---  Sources are ready  --------------------------------------------------------------------------#
+# Cheap, and the first to run: if a source system is empty or unreachable, nothing below means
+# anything.
+
+- Suite: Sources are ready
+  Name: The orders system has orders
+  Description: The orders table of the orders system is empty. Nothing that follows can be true.
+  Data source: Orders system
+  Query: SELECT order_id FROM "Orders system"."orders" LIMIT 1
+  Expectation: set is not empty
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Sources are ready
+  Name: The orders system has order lines
+  Description: The order lines table of the orders system is empty. Every order has lost its content.
+  Data source: Orders system
+  Query: SELECT order_id FROM "Orders system"."order_lines" LIMIT 1
+  Expectation: set is not empty
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Sources are ready
+  Name: The orders system has payments
+  Description: The payments table of the orders system is empty. Every paid order looks unpaid.
+  Data source: Orders system
+  Query: SELECT payment_id FROM "Orders system"."payments" LIMIT 1
+  Expectation: set is not empty
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Sources are ready
+  Name: The customer system has customers
+  Description: The customers table of the customer system is empty. Every order has lost its customer.
+  Data source: Customer system
+  Query: SELECT customer_id FROM "Customer system"."customers" LIMIT 1
+  Expectation: set is not empty
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Sources are ready
+  Name: The product system has products
+  Description: The products table of the product system is empty. Every order line has lost its product.
+  Data source: Product system
+  Query: SELECT product_id FROM "Product system"."products" LIMIT 1
+  Expectation: set is not empty
+  Tags: owner-data-team, priority-high, after-every-load
+
+
+
+#---  Structure  ----------------------------------------------------------------------------------#
+# The lakehouse holds the tables the design says, and every table has its technical columns. The
+# two templates write one test per table: a table added next month gets its test without anybody
+# editing this file.
+
+- Suite: Structure
+  Test case: Tables
+  Name: Bronze has the tables of the design
+  Description: A table of the design has no table in bronze, or bronze has a table the design does not know. A load was never built, or a stray table is in the layer.
+  First data source: Bronze
+  First query: SELECT table_name FROM information_schema.tables WHERE table_schema = 'Bronze'
+  Second data source: Design
+  Second query: SELECT table_name FROM "Design"."tables" WHERE layer = 'bronze'
+  Expectation: sets match
+  Key: table_name
+  Sort data: true
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Structure
+  Test case: Tables
+  Name: Gold has the tables of the design
+  Description: A table of the design is missing in gold, or gold has one more. The Power BI model reads exactly the four tables of the design.
+  First data source: Gold
+  First query: SELECT table_name FROM information_schema.tables WHERE table_schema = 'Gold'
+  Second data source: Design
+  Second query: SELECT table_name FROM "Design"."tables" WHERE layer = 'gold'
+  Expectation: sets match
+  Key: table_name
+  Sort data: true
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Structure
+  Test case: Technical columns
+  Name: "%TABLE_NAME% in bronze has the column _ingested_at"
+  Description: The bronze table %TABLE_NAME% has no _ingested_at column. Without it nobody can tell which load brought a row, and a row loaded twice cannot be told from the original.
+  Data source: Bronze
+  Query: |
+    SELECT '_ingested_at' AS missing_column
+    WHERE NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'Bronze' AND table_name = '%TABLE_NAME%' AND column_name = '_ingested_at')
+  Expectation: set is empty
+  Metadata: Bronze tables
+  Tags: owner-data-team, priority-medium, after-every-load
+
+- Suite: Structure
+  Test case: Technical columns
+  Name: "%TABLE_NAME% in gold has the column loaded_at"
+  Description: The gold table %TABLE_NAME% has no loaded_at column. Without it an incremental load cannot be checked, because nobody can tell which load wrote a row.
+  Data source: Gold
+  Query: |
+    SELECT 'loaded_at' AS missing_column
+    WHERE NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'Gold' AND table_name = '%TABLE_NAME%' AND column_name = 'loaded_at')
+  Expectation: set is empty
+  Metadata: Gold tables
+  Tags: owner-data-team, priority-medium, after-every-load
+
+
+
+#---  Loads  --------------------------------------------------------------------------------------#
+# Did the loads from the source systems into bronze lose or double anything? The ladder of
+# testing-patterns/compare-data-across-systems: counts, then days, then ids, then rows. The first
+# two run after every load, the others at night.
+
+- Suite: Loads
+  Test case: Counts
+  Name: Bronze has as many rows as the orders system
+  Description: A table of bronze has more or fewer rows than the same table of the orders system. The load lost rows or loaded some twice.
+  First data source: Bronze
+  First query: |
+    SELECT 'order lines' AS what, count(*) AS row_count FROM "Bronze"."order_lines"
+    UNION ALL SELECT 'orders', count(*) FROM "Bronze"."orders"
+    UNION ALL SELECT 'payments', count(*) FROM "Bronze"."payments"
+    ORDER BY what
+  Second data source: Orders system
+  Second query: |
+    SELECT 'order lines' AS what, count(*) AS row_count FROM "Orders system"."order_lines"
+    UNION ALL SELECT 'orders', count(*) FROM "Orders system"."orders"
+    UNION ALL SELECT 'payments', count(*) FROM "Orders system"."payments"
+    ORDER BY what
+  Expectation: sets match
+  Key: what
+  Maximum errors logged: 5
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Loads
+  Test case: Counts
+  Name: Bronze has as many customers as the customer system
+  Description: Bronze has more or fewer customers than the customer system. The load lost customers or loaded some twice.
+  First data source: Bronze
+  First query: SELECT count(*) AS customers FROM "Bronze"."customers"
+  Second data source: Customer system
+  Second query: SELECT count(*) AS customers FROM "Customer system"."customers"
+  Expectation: sets match
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Loads
+  Test case: Counts
+  Name: Bronze has as many products as the product system
+  Description: Bronze has more or fewer products than the product system. The load lost products or loaded some twice.
+  First data source: Bronze
+  First query: SELECT count(*) AS products FROM "Bronze"."products"
+  Second data source: Product system
+  Second query: SELECT count(*) AS products FROM "Product system"."products"
+  Expectation: sets match
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Loads
+  Test case: Last 14 days
+  Name: Orders per day of the last 14 days match the orders system
+  Description: On the days in the message bronze holds a different number of orders, or a different sum of their totals, than the orders system. A row was skipped, loaded twice, or changed after it was loaded.
+  # The window is written as a date, so that the result is the same on any day; the shop's data ends on 26 June 2026.
+  # In a project that tests last night's load it is "order_date >= current_date - 14" on both sides.
+  First data source: Bronze
+  First query: |
+    SELECT order_date, count(*) AS orders, round(sum(total), 2) AS total
+    FROM "Bronze"."orders"
+    WHERE order_date >= DATE '2026-06-13'
+    GROUP BY order_date
+    ORDER BY order_date
+  Second data source: Orders system
+  Second query: |
+    SELECT order_date, count(*) AS orders, round(sum(total), 2) AS total
+    FROM "Orders system"."orders"
+    WHERE order_date >= DATE '2026-06-13'
+    GROUP BY order_date
+    ORDER BY order_date
+  Expectation: sets match
+  Key: order_date
+  Tolerance: 0.01
+  Maximum errors logged: 14
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Loads
+  Test case: Last 14 days
+  Name: Payments per day of the last 14 days match the orders system
+  Description: On the days in the message bronze holds a different number of payments, or a different sum, than the orders system. A payment never arrived, or arrived twice. Every revenue that depends on payments is wrong for these days.
+  First data source: Bronze
+  First query: |
+    SELECT paid_on, count(*) AS payments, round(sum(amount), 2) AS amount
+    FROM "Bronze"."payments"
+    WHERE paid_on >= DATE '2026-06-13'
+    GROUP BY paid_on
+    ORDER BY paid_on
+  Second data source: Orders system
+  Second query: |
+    SELECT paid_on, count(*) AS payments, round(sum(amount), 2) AS amount
+    FROM "Orders system"."payments"
+    WHERE paid_on >= DATE '2026-06-13'
+    GROUP BY paid_on
+    ORDER BY paid_on
+  Expectation: sets match
+  Key: paid_on
+  Tolerance: 0.01
+  Maximum errors logged: 14
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Loads
+  Test case: The ids
+  Name: Every payment of the orders system is in bronze
+  Description: A payment of the orders system is not in bronze. It is lost for good until a load fetches it; every report that sums payments is too low.
+  First data source: Bronze
+  First query: SELECT DISTINCT payment_id FROM "Bronze"."payments" ORDER BY payment_id
+  Second data source: Orders system
+  Second query: SELECT payment_id FROM "Orders system"."payments" ORDER BY payment_id
+  Expectation: first contains second
+  Key: payment_id
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-high, nightly
+
+- Suite: Loads
+  Test case: Full rows
+  Name: Orders in bronze equal the orders system
+  Description: An order in bronze differs from the orders system, or is on one side only. A row found only in bronze was loaded twice; a value marked with ! is an update the load missed.
+  First data source: Bronze
+  First query: |
+    SELECT order_id, customer_id, order_date, status, total
+    FROM "Bronze"."orders"
+    ORDER BY order_id
+  Second data source: Orders system
+  Second query: |
+    SELECT order_id, customer_id, order_date, status, total
+    FROM "Orders system"."orders"
+    ORDER BY order_id
+  Expectation: sets match
+  Key: order_id
+  Tolerance: 0.01
+  Maximum errors logged: 20
+  Tags: owner-data-team, priority-high, nightly
+
+
+
+#---  Silver  -------------------------------------------------------------------------------------#
+# Bronze is cleaned into silver. What the cleaning promises is tested here; what is wrong in the
+# source systems themselves is found in the next section.
+
+- Suite: Silver
+  Name: Silver holds every order once
+  Description: An order is in silver more than once. The cleaning that keeps the latest load of every key did not run, or it keys on the wrong column. Every sum built on silver is too high.
+  Data source: Silver
+  Query: |
+    SELECT order_id, count(*) AS copies
+    FROM "Silver"."orders"
+    GROUP BY order_id
+    HAVING count(*) > 1
+  Expectation: set is empty
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Silver
+  Name: Silver orders are the orders of bronze, once each
+  Description: Silver lost an order of bronze or holds one that bronze does not have, or changed a value it should only have cleaned. The cleaning is meant to drop the second copy of a row and to trim and lower-case text, nothing else.
+  First data source: Silver
+  First query: |
+    SELECT order_id, customer_id, order_date, status, total
+    FROM "Silver"."orders"
+    ORDER BY order_id
+  Second data source: Bronze
+  Second query: |
+    SELECT DISTINCT order_id, customer_id, order_date, lower(trim(status)) AS status, total
+    FROM "Bronze"."orders"
+    ORDER BY order_id
+  Expectation: sets match
+  Key: order_id
+  Tolerance: 0.01
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-high, nightly
+
+
+
+#---  Rules  --------------------------------------------------------------------------------------#
+# Business rules on silver, the first layer where the data is typed and clean enough to ask. These
+# find what is wrong in the source systems: the data was cleaned, not corrected, so a test fails
+# and somebody is told.
+
+- Suite: Rules
+  Test case: Completeness
+  Name: Every customer has an e-mail address
+  Description: A customer has no e-mail address. Order confirmations to this customer cannot be sent.
+  Data source: Silver
+  Query: |
+    SELECT customer_id, name
+    FROM "Silver"."customers"
+    WHERE email IS NULL OR trim(email) = ''
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-medium, nightly
+
+- Suite: Rules
+  Test case: Uniqueness
+  Name: An e-mail address belongs to one customer
+  Description: The same e-mail address is on more than one customer. One person is probably in the customer system twice, and every count of customers is too high.
+  Data source: Silver
+  Query: |
+    SELECT email, count(*) AS customers, min(customer_id) AS first_id, max(customer_id) AS last_id
+    FROM "Silver"."customers"
+    WHERE email IS NOT NULL
+    GROUP BY email
+    HAVING count(*) > 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-medium, nightly
+
+- Suite: Rules
+  Test case: Integrity
+  Name: Every order belongs to a customer
+  Description: An order points to a customer who is not in the customer system. Its revenue cannot be assigned to anybody; gold books it on the unknown customer.
+  Data source: Silver
+  Query: |
+    SELECT o.order_id, o.customer_id
+    FROM "Silver"."orders" AS o
+    LEFT JOIN "Silver"."customers" AS c ON c.customer_id = o.customer_id
+    WHERE c.customer_id IS NULL
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-high, nightly
+
+- Suite: Rules
+  Test case: Validity
+  Name: Quantities are positive
+  Description: An order line has a quantity of zero or less. Returns are not booked as negative lines in this shop, so every sum of quantities and every revenue built on this line is wrong.
+  Data source: Silver
+  Query: |
+    SELECT order_id, line_number, quantity
+    FROM "Silver"."order_lines"
+    WHERE quantity <= 0
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-high, nightly
+
+- Suite: Rules
+  Test case: Validity
+  Name: Order statuses are on the list
+  Description: An order has a status that is not on the list of the shop. Reports that group by status show it as a group of its own, and the order is in none of the groups people look at.
+  Data source: Silver
+  Query: |
+    SELECT order_id, status
+    FROM "Silver"."orders"
+    WHERE status NOT IN ('new', 'paid', 'shipped', 'delivered', 'cancelled')
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-medium, nightly
+
+- Suite: Rules
+  Test case: Business rules
+  Name: The total of an order is the sum of its lines
+  Description: The total of an order differs from the sum of its lines by more than a cent. Either the lines or the total are wrong, and the revenue is wrong by the difference.
+  Data source: Silver
+  Query: |
+    SELECT o.order_id, o.total, round(sum(l.quantity * l.unit_price), 2) AS sum_of_lines
+    FROM "Silver"."orders" AS o
+    JOIN "Silver"."order_lines" AS l ON l.order_id = o.order_id
+    GROUP BY o.order_id, o.total
+    HAVING abs(o.total - sum(l.quantity * l.unit_price)) > 0.01
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-high, nightly
+
+- Suite: Rules
+  Test case: Business rules
+  Name: A paid, shipped or delivered order has a payment
+  Description: An order that is paid, shipped or delivered has no payment. Either the payment never arrived in silver, or the status is wrong; revenue by payment is too low by the order's total.
+  Data source: Silver
+  Query: |
+    SELECT o.order_id, o.status, o.total
+    FROM "Silver"."orders" AS o
+    LEFT JOIN "Silver"."payments" AS p ON p.order_id = o.order_id
+    WHERE o.status IN ('paid', 'shipped', 'delivered') AND p.payment_id IS NULL
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-high, nightly
+
+
+
+#---  Reconciliation  -----------------------------------------------------------------------------#
+# Do the sums survive the way from the source system to the report? Silver against the orders
+# system, gold against silver, and the semantic model against both.
+
+- Suite: Reconciliation
+  Test case: Source to silver
+  Name: Revenue per month in silver equals the orders system
+  Description: The sum of the order totals of a month differs between silver and the orders system. A load or the cleaning changed what the shop sold in that month.
+  First data source: Silver
+  First query: |
+    SELECT strftime(order_date, '%Y-%m') AS month, count(*) AS orders, round(sum(total), 2) AS revenue
+    FROM "Silver"."orders"
+    GROUP BY strftime(order_date, '%Y-%m')
+    ORDER BY month
+  Second data source: Orders system
+  Second query: |
+    SELECT strftime(order_date, '%Y-%m') AS month, count(*) AS orders, round(sum(total), 2) AS revenue
+    FROM "Orders system"."orders"
+    GROUP BY strftime(order_date, '%Y-%m')
+    ORDER BY month
+  Expectation: sets match
+  Key: month
+  Tolerance: 0.01
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-high, nightly
+
+- Suite: Reconciliation
+  Test case: Silver to gold
+  Name: Every order of silver is in gold
+  Description: An order of silver is not in gold. Its revenue is missing from the Power BI model and from every report built on it.
+  First data source: Gold
+  First query: SELECT DISTINCT order_id FROM "Gold"."fact_orders" ORDER BY order_id
+  Second data source: Silver
+  Second query: SELECT order_id FROM "Silver"."orders" ORDER BY order_id
+  Expectation: first contains second
+  Key: order_id
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-high, nightly
+
+- Suite: Reconciliation
+  Test case: Silver to gold
+  Name: Customers in gold equal silver
+  Description: A customer in gold differs from silver, or is on one side only. The values marked with ! are the ones that differ; reports by country are wrong for this customer.
+  First data source: Gold
+  First query: |
+    SELECT customer_id, customer_name, email, country, created_on
+    FROM "Gold"."dim_customer"
+  Second data source: Silver
+  Second query: |
+    SELECT customer_id, name, email, country, created_on
+    FROM "Silver"."customers"
+  Expectation: sets match
+  Key: customer_id
+  Sort data: true
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-medium, nightly
+
+- Suite: Reconciliation
+  Test case: Silver to gold
+  Name: Revenue per month in gold equals silver
+  Description: The sum of the order totals of a month differs between gold and silver. The months in the message are wrong in every report built on gold.
+  First data source: Gold
+  First query: |
+    SELECT strftime(order_date, '%Y-%m') AS month, count(*) AS orders, round(sum(order_total), 2) AS revenue
+    FROM "Gold"."fact_orders"
+    GROUP BY strftime(order_date, '%Y-%m')
+    ORDER BY month
+  Second data source: Silver
+  Second query: |
+    SELECT strftime(order_date, '%Y-%m') AS month, count(*) AS orders, round(sum(total), 2) AS revenue
+    FROM "Silver"."orders"
+    GROUP BY strftime(order_date, '%Y-%m')
+    ORDER BY month
+  Expectation: sets match
+  Key: month
+  Tolerance: 0.01
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-high, nightly
+
+
+
+#---  Power BI model  -----------------------------------------------------------------------------#
+# The semantic model the reports are built on. Its measures are DAX, so the model is a data source
+# of its own; a test sets a DAX query against a SQL query on gold, or against the source.
+
+- Suite: Power BI model
+  Name: The model returns revenue
+  Description: The Power BI model returns no revenue. The model is not refreshed, or the measure Revenue is gone, and every report built on it is empty.
+  Data source: Gold
+  # Stand-in so that the project runs with no Power BI model. In the real project this
+  # query is DAX, on the data source Sales model:
+  #   EVALUATE ROW("Revenue", [Revenue])
+  Query: |
+    SELECT round(sum(order_total), 2) AS revenue
+    FROM (SELECT DISTINCT order_id, order_status, order_total FROM "Gold"."fact_orders") AS orders
+    WHERE order_status <> 'cancelled'
+  Expectation: set is not empty
+  Tags: owner-finance, priority-high, after-every-load
+
+- Suite: Power BI model
+  Name: Revenue per month in the model equals gold
+  Description: The Power BI model reports another revenue for a month than the gold layer it reads. The model was not refreshed after the last load, or a measure filters something it should not.
+  First data source: Gold
+  # Stand-in so that the project runs with no Power BI model. In the real project this
+  # query is DAX, on the data source Sales model:
+  #   EVALUATE SUMMARIZECOLUMNS('Date'[Month], "Revenue", [Revenue])
+  #   ORDER BY 'Date'[Month]
+  First query: |
+    SELECT strftime(order_date, '%Y-%m') AS month, round(sum(order_total), 2) AS revenue
+    FROM (SELECT DISTINCT order_id, order_date, order_status, order_total FROM "Gold"."fact_orders") AS orders
+    WHERE order_status <> 'cancelled'
+    GROUP BY strftime(order_date, '%Y-%m')
+    ORDER BY month
+  Second data source: Gold
+  Second query: |
+    SELECT strftime(order_date, '%Y-%m') AS month, round(sum(order_total), 2) AS revenue
+    FROM (SELECT DISTINCT order_id, order_date, order_status, order_total FROM "Gold"."fact_orders") AS orders
+    WHERE order_status <> 'cancelled'
+    GROUP BY strftime(order_date, '%Y-%m')
+    ORDER BY month
+  Expectation: sets match
+  Key: month
+  Tolerance: 0.01
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-high, weekly
+
+- Suite: Power BI model
+  Name: Revenue per month in the model equals the orders system
+  Description: The Power BI model reports another revenue for a month than the orders system sold. Somewhere between the two a load, a cleaning or the model lost or doubled orders; the reconciliation tests above say where.
+  First data source: Gold
+  # Stand-in so that the project runs with no Power BI model. In the real project this
+  # query is DAX, on the data source Sales model:
+  #   EVALUATE SUMMARIZECOLUMNS('Date'[Month], "Revenue", [Revenue])
+  #   ORDER BY 'Date'[Month]
+  First query: |
+    SELECT strftime(order_date, '%Y-%m') AS month, round(sum(order_total), 2) AS revenue
+    FROM (SELECT DISTINCT order_id, order_date, order_status, order_total FROM "Gold"."fact_orders") AS orders
+    WHERE order_status <> 'cancelled'
+    GROUP BY strftime(order_date, '%Y-%m')
+    ORDER BY month
+  Second data source: Orders system
+  Second query: |
+    SELECT strftime(order_date, '%Y-%m') AS month, round(sum(total), 2) AS revenue
+    FROM "Orders system"."orders"
+    WHERE status <> 'cancelled'
+    GROUP BY strftime(order_date, '%Y-%m')
+    ORDER BY month
+  Expectation: sets match
+  Key: month
+  Tolerance: 0.01
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-high, weekly
+
+
