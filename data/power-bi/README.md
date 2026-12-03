@@ -16,6 +16,10 @@ tests it against the warehouse.
 
 ## How it reads the data
 
+The files the model reads are on `main` of the public repository only once this change is
+merged. Until then a refresh from the default address fails for the files of `warehouse/` and
+for `dim_product.csv`; point the two parameters below at a copy that has them.
+
 Each table of the model reads one CSV file from the web, from the public repository: the
 three files of [`warehouse/`](../warehouse/) and `dim_product.csv` of this folder. Nothing
 needs a path to be set. The address is in two parameters of the model:
@@ -36,7 +40,7 @@ answer is Anonymous.
 
 | Table | Source file | Rows | Notes |
 |---|---|---|---|
-| `Orders` | `warehouse/fact_orders.csv` | 199 | One row per order: order 1064, which the warehouse holds twice, is kept once, the first one loaded |
+| `Orders` | `warehouse/fact_orders.csv` | 199 | One row per order id, without `loaded_at`: order 1064, which the warehouse holds twice with two load times, is kept once |
 | `Order lines` | `warehouse/fact_order_lines.csv` | 492 | |
 | `Customer` | `warehouse/dim_customer.csv` | 50 | No e-mail address: personal data is not needed in a report |
 | `Product` | `dim_product.csv` | 20 | |

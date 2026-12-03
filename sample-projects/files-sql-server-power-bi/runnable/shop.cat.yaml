@@ -83,7 +83,7 @@ Tests:
   Name: The orders export has rows
   Description: The orders file of the landing folder is empty. The export ran, but it brought no orders, and every load after it would run on nothing.
   Data source: Landing
-  Query: SELECT 1 FROM "Landing"."orders" LIMIT 1
+  Query: SELECT 1 AS has_rows FROM "Landing"."orders" LIMIT 1
   Expectation: set is not empty
   Tags: owner-data-team, priority-high, after-every-load
 
@@ -91,7 +91,7 @@ Tests:
   Name: The customers export has rows
   Description: The customers file of the landing folder is empty. Every order would look as if it belonged to nobody.
   Data source: Landing
-  Query: SELECT 1 FROM "Landing"."customers" LIMIT 1
+  Query: SELECT 1 AS has_rows FROM "Landing"."customers" LIMIT 1
   Expectation: set is not empty
   Tags: owner-data-team, priority-high, after-every-load
 
@@ -99,7 +99,7 @@ Tests:
   Name: The staging area has orders
   Description: The staging table of orders is empty. The load from the landing folder did not run, or ran on an empty file.
   Data source: Staging
-  Query: SELECT 1 FROM "Staging"."orders" LIMIT 1
+  Query: SELECT 1 AS has_rows FROM "Staging"."orders" LIMIT 1
   Expectation: set is not empty
   Tags: owner-data-team, priority-high, after-every-load
 
@@ -107,7 +107,7 @@ Tests:
   Name: The warehouse has orders
   Description: The orders fact table of the warehouse is empty. Every report built on it shows nothing.
   Data source: Warehouse
-  Query: SELECT 1 FROM "Warehouse"."fact_orders" LIMIT 1
+  Query: SELECT 1 AS has_rows FROM "Warehouse"."fact_orders" LIMIT 1
   Expectation: set is not empty
   Tags: owner-data-team, priority-high, after-every-load
 
@@ -191,7 +191,8 @@ Tests:
   Tags: owner-data-team, priority-high, nightly
 
 # The design names types by family; each engine has its own names for them. The CASE maps one onto the other,
-# so a difference means a different kind of value, not a different spelling.
+# so a difference means a different kind of value, not a different spelling. It lists the types DuckDB has
+# for each family; the list in real/ differs because SQL Server names the same types differently.
 - Suite: Structure
   Name: Every column has the name and the type of the design
   Description: A column of the design is missing in the warehouse, a column is there that the design does not know, or a column has another type than the design says. A load that trusts the design would fail, or quietly round a number.
@@ -201,11 +202,12 @@ Tests:
   Second query: |
     SELECT table_name, column_name,
            CASE
-             WHEN data_type IN ('TINYINT', 'SMALLINT', 'INTEGER', 'BIGINT') THEN 'integer'
-             WHEN data_type = 'DOUBLE' OR data_type LIKE 'DECIMAL%' THEN 'decimal'
+             WHEN data_type IN ('TINYINT', 'SMALLINT', 'INTEGER', 'BIGINT', 'HUGEINT',
+                                'UTINYINT', 'USMALLINT', 'UINTEGER', 'UBIGINT', 'UHUGEINT') THEN 'integer'
+             WHEN data_type IN ('FLOAT', 'DOUBLE') OR data_type LIKE 'DECIMAL(%' THEN 'decimal'
              WHEN data_type = 'VARCHAR' THEN 'text'
              WHEN data_type = 'DATE' THEN 'date'
-             WHEN data_type = 'TIMESTAMP' THEN 'timestamp'
+             WHEN data_type IN ('TIMESTAMP', 'TIMESTAMP_S', 'TIMESTAMP_MS', 'TIMESTAMP_NS', 'TIMESTAMP WITH TIME ZONE') THEN 'timestamp'
              ELSE data_type
            END AS data_type
     FROM information_schema.columns
@@ -241,7 +243,7 @@ Tests:
     SELECT table_name, column_name
     FROM information_schema.columns
     WHERE table_schema = 'Warehouse'
-      AND NOT regexp_full_match(column_name, '[a-z][a-z0-9_]*')
+      AND regexp_matches(column_name, '[^a-z0-9_]')
   Expectation: set is empty
   Maximum errors logged: 10
   Tags: owner-data-team, priority-low, nightly
@@ -621,8 +623,9 @@ Tests:
   First data source: Sales model
   First query: |
     WITH orders AS (
-      -- the model keeps one row per order, the first one loaded
-      SELECT DISTINCT ON (order_id) * FROM "Sales model"."fact_orders" ORDER BY order_id, loaded_at
+      -- the model keeps the columns below and one row per order id, which one is not defined
+      SELECT DISTINCT ON (order_id) order_id, customer_key, order_date, order_status, order_total
+      FROM "Sales model"."fact_orders"
     )
     SELECT strftime(order_date, '%Y-%m') AS month, round(sum(order_total), 2) AS revenue
     FROM orders
@@ -651,8 +654,9 @@ Tests:
   First data source: Sales model
   First query: |
     WITH orders AS (
-      -- the model keeps one row per order, the first one loaded
-      SELECT DISTINCT ON (order_id) * FROM "Sales model"."fact_orders" ORDER BY order_id, loaded_at
+      -- the model keeps the columns below and one row per order id, which one is not defined
+      SELECT DISTINCT ON (order_id) order_id, customer_key, order_date, order_status, order_total
+      FROM "Sales model"."fact_orders"
     )
     SELECT round(sum(order_total), 2) AS revenue
     FROM orders
@@ -680,8 +684,9 @@ Tests:
   First data source: Sales model
   First query: |
     WITH orders AS (
-      -- the model keeps one row per order, the first one loaded
-      SELECT DISTINCT ON (order_id) * FROM "Sales model"."fact_orders" ORDER BY order_id, loaded_at
+      -- the model keeps the columns below and one row per order id, which one is not defined
+      SELECT DISTINCT ON (order_id) order_id, customer_key, order_date, order_status, order_total
+      FROM "Sales model"."fact_orders"
     )
     SELECT strftime(o.order_date, '%Y-%m') AS month, sum(l.quantity) AS items
     FROM "Sales model"."fact_order_lines" AS l

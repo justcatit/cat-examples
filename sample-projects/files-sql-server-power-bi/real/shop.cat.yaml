@@ -92,7 +92,7 @@ Tests:
   Name: The orders export has rows
   Description: The orders file of the landing folder is empty. The export ran, but it brought no orders, and every load after it would run on nothing.
   Data source: Landing
-  Query: SELECT 1 FROM "Landing"."orders" LIMIT 1
+  Query: SELECT 1 AS has_rows FROM "Landing"."orders" LIMIT 1
   Expectation: set is not empty
   Tags: owner-data-team, priority-high, after-every-load
 
@@ -100,7 +100,7 @@ Tests:
   Name: The customers export has rows
   Description: The customers file of the landing folder is empty. Every order would look as if it belonged to nobody.
   Data source: Landing
-  Query: SELECT 1 FROM "Landing"."customers" LIMIT 1
+  Query: SELECT 1 AS has_rows FROM "Landing"."customers" LIMIT 1
   Expectation: set is not empty
   Tags: owner-data-team, priority-high, after-every-load
 
@@ -189,7 +189,7 @@ Tests:
   First data source: Design
   First query: SELECT table_name FROM "Design"."Tables"
   Second data source: Warehouse
-  Second query: SELECT table_name FROM information_schema.tables WHERE table_schema = 'dwh'
+  Second query: SELECT TABLE_NAME AS table_name FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'dwh'
   Expectation: sets match
   Key: table_name
   Sort data: true
@@ -197,7 +197,8 @@ Tests:
   Tags: owner-data-team, priority-high, nightly
 
 # The design names types by family; each engine has its own names for them. The CASE maps one onto the other,
-# so a difference means a different kind of value, not a different spelling.
+# so a difference means a different kind of value, not a different spelling. It lists the types SQL Server has
+# for each family; the list in runnable/ differs because DuckDB names the same types differently.
 - Suite: Structure
   Name: Every column has the name and the type of the design
   Description: A column of the design is missing in the warehouse, a column is there that the design does not know, or a column has another type than the design says. A load that trusts the design would fail, or quietly round a number.
@@ -205,17 +206,17 @@ Tests:
   First query: SELECT table_name, column_name, data_type FROM "Design"."Columns"
   Second data source: Warehouse
   Second query: |
-    SELECT table_name, column_name,
+    SELECT TABLE_NAME AS table_name, COLUMN_NAME AS column_name,
            CASE
-             WHEN data_type IN ('tinyint', 'smallint', 'int', 'bigint') THEN 'integer'
-             WHEN data_type IN ('decimal', 'numeric', 'float', 'real') THEN 'decimal'
-             WHEN data_type IN ('char', 'nchar', 'varchar', 'nvarchar') THEN 'text'
-             WHEN data_type = 'date' THEN 'date'
-             WHEN data_type IN ('datetime', 'datetime2', 'smalldatetime') THEN 'timestamp'
-             ELSE data_type
+             WHEN DATA_TYPE IN ('tinyint', 'smallint', 'int', 'bigint') THEN 'integer'
+             WHEN DATA_TYPE IN ('decimal', 'numeric', 'money', 'smallmoney', 'float', 'real') THEN 'decimal'
+             WHEN DATA_TYPE IN ('char', 'nchar', 'varchar', 'nvarchar', 'text', 'ntext') THEN 'text'
+             WHEN DATA_TYPE = 'date' THEN 'date'
+             WHEN DATA_TYPE IN ('smalldatetime', 'datetime', 'datetime2', 'datetimeoffset') THEN 'timestamp'
+             ELSE DATA_TYPE
            END AS data_type
-    FROM information_schema.columns
-    WHERE table_schema = 'dwh'
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = 'dwh'
   Expectation: sets match
   Key: table_name, column_name
   Sort data: true
@@ -228,13 +229,13 @@ Tests:
   Description: A table of the warehouse has no loaded_at column. Without it nobody can tell which load brought a row, and an incremental load cannot be checked.
   Data source: Warehouse
   Query: |
-    SELECT t.table_name
-    FROM information_schema.tables AS t
-    WHERE t.table_schema = 'dwh'
+    SELECT t.TABLE_NAME AS table_name
+    FROM INFORMATION_SCHEMA.TABLES AS t
+    WHERE t.TABLE_SCHEMA = 'dwh'
       AND NOT EXISTS (
         SELECT 1
-        FROM information_schema.columns AS c
-        WHERE c.table_schema = t.table_schema AND c.table_name = t.table_name AND c.column_name = 'loaded_at')
+        FROM INFORMATION_SCHEMA.COLUMNS AS c
+        WHERE c.TABLE_SCHEMA = t.TABLE_SCHEMA AND c.TABLE_NAME = t.TABLE_NAME AND c.COLUMN_NAME = 'loaded_at')
   Expectation: set is empty
   Maximum errors logged: 10
   Tags: owner-data-team, priority-medium, nightly
@@ -244,10 +245,10 @@ Tests:
   Description: A column name of the warehouse has a capital letter, a space or another character the naming rule does not allow. Every query that reads it needs quotes.
   Data source: Warehouse
   Query: |
-    SELECT table_name, column_name
-    FROM information_schema.columns
-    WHERE table_schema = 'dwh'
-      AND column_name COLLATE Latin1_General_BIN2 LIKE '%[^a-z0-9_]%'
+    SELECT TABLE_NAME AS table_name, COLUMN_NAME AS column_name
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = 'dwh'
+      AND COLUMN_NAME COLLATE Latin1_General_BIN2 LIKE '%[^a-z0-9_]%'
   Expectation: set is empty
   Maximum errors logged: 10
   Tags: owner-data-team, priority-low, nightly
@@ -262,9 +263,9 @@ Tests:
     WHERE table_schema = 'Landing'
   Second data source: Staging
   Second query: |
-    SELECT table_name, column_name, ordinal_position
-    FROM information_schema.columns
-    WHERE table_schema = 'staging'
+    SELECT TABLE_NAME AS table_name, COLUMN_NAME AS column_name, ORDINAL_POSITION AS ordinal_position
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = 'staging'
   Expectation: sets match
   Key: table_name, column_name
   Sort data: true

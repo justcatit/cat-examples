@@ -1,24 +1,31 @@
-# Runs the real project of this folder in an Azure DevOps pipeline and shows the results on the
-# Tests tab. The pipeline runs three ways:
+# Runs the real project of this folder with CAT CLI in an Azure DevOps pipeline, and publishes its
+# JUnit file to the Tests tab. Three kinds of run, told apart by what started the pipeline:
 #
-#   after a load   started by the pipeline that loads the warehouse (or by hand), with the tag
-#                  after-every-load: the cheap tests that say whether the load went wrong
-#   nightly        every test except the ones tagged weekly
-#   weekly         every test
+#   after a load   when the pipeline named under resources (Load warehouse) completes, or when started
+#                  by hand: catcli run -i after-every-load, the cheap tests that say whether the load
+#                  went wrong
+#   nightly        the schedule nightly, Monday to Saturday at 3:00 UTC: catcli run -e weekly, every
+#                  test except the ones tagged weekly
+#   weekly         the schedule weekly, Sunday at 3:00 UTC: catcli run, every test
+#
+# If schedules are also set for this pipeline in the web interface, those run and the two below do not.
+#
+# catcli run exits with 10 when a test did not pass, and Azure DevOps fails a step that exits with a
+# code other than 0. The publish step has condition always(), so that it runs after a red step.
 #
 # A run inside a pipeline is an autonomous run: it needs the Enterprise plan, and the license key comes
 # from a secret variable. https://docs.justcat.it/how-to-guides/pipelines-and-schedulers/cat-in-azure-devops-pipelines/
 #
 # The agent must reach SQL Server, the Power BI workspace and the landing folder, so it is a
-# self-hosted one. Change the pool name to yours.
+# self-hosted Linux agent with bash, curl, sha256sum and tar. Change the pool name to yours.
 
 trigger: none
 
-parameters:
-- name: tags
-  displayName: Run only the tests with one of these tags (empty means every test)
-  type: string
-  default: after-every-load
+resources:
+  pipelines:
+  - pipeline: load
+    source: Load warehouse   # the name of the pipeline that loads the warehouse; change it to yours
+    trigger: true
 
 schedules:
 - cron: '0 3 * * 1-6'
@@ -33,8 +40,8 @@ schedules:
   always: true
 
 variables:
-# One variable group holds everything the project reads from the environment:
-#   CAT_VERSION          the CAT version to install, pinned; upgrading is one change here
+# One variable group holds everything the steps read:
+#   CAT_VERSION          the CAT CLI version to install, for example 3.3.0; pinned, so upgrading is one change here
 #   CAT_LICENSE_KEY      the Enterprise license key (secret)
 #   SHOP_FILES           the folder with shop/, delivery/ and reference/ (the landing folder)
 #   SHOP_SQL_CONNECTION  the connection string of the SQL Server database (secret)
@@ -43,60 +50,53 @@ variables:
 #   PBI_SP_SECRET        its secret (secret)
 - group: ShopTestVariables
 
-stages:
-- stage: test
-  displayName: Test the shop
-  jobs:
-  - job: cat
-    pool:
-      name: ShopPool
-    steps:
-    - checkout: self
+pool:
+  name: ShopPool
 
-    - task: PowerShell@2
-      displayName: Install CAT
-      inputs:
-        targetType: inline
-        pwsh: true
-        script: |
-          Install-Module CAT -RequiredVersion $env:CAT_VERSION -AcceptLicense -Force -AllowClobber -Scope CurrentUser
-      env:
-        CAT_VERSION: $(CAT_VERSION)
+steps:
+- checkout: self
 
-    - task: PowerShell@2
-      displayName: Run the tests
-      inputs:
-        targetType: inline
-        pwsh: true
-        workingDirectory: $(Build.SourcesDirectory)/sample-projects/files-sql-server-power-bi/real
-        script: |
-          Import-Module CAT
-          $project = 'shop.cat.yaml'
-          switch ($env:BUILD_CRONSCHEDULE_DISPLAYNAME) {
-            'weekly'  { Invoke-CatProject -Path $project }
-            'nightly' { Invoke-CatProject -Path $project -ExcludeTag weekly }
-            default {
-              if ($env:TAGS) { Invoke-CatProject -Path $project -IncludeTag ($env:TAGS -split ',') }
-              else           { Invoke-CatProject -Path $project }
-            }
-          }
-      env:
-        TAGS: ${{ parameters.tags }}
-        # The mapping is all CAT needs: it reads these variables itself, wherever the project names them.
-        CAT_LICENSE_KEY: $(CAT_LICENSE_KEY)
-        SHOP_FILES: $(SHOP_FILES)
-        SHOP_SQL_CONNECTION: $(SHOP_SQL_CONNECTION)
-        PBI_WORKSPACE_URL: $(PBI_WORKSPACE_URL)
-        PBI_SP_USER: $(PBI_SP_USER)
-        PBI_SP_SECRET: $(PBI_SP_SECRET)
+- script: |
+    set -e
+    curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz"
+    curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+    sha256sum -c "cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+    mkdir -p "$HOME/.local/opt/catcli" "$HOME/.local/bin"
+    tar -xzf "cat-cli-${CAT_VERSION}-linux-x64.tar.gz" -C "$HOME/.local/opt/catcli"
+    ln -sfn "$HOME/.local/opt/catcli/catcli" "$HOME/.local/bin/catcli"
+    export PATH="$HOME/.local/bin:$PATH"
+    catcli --version
+    # the next steps find catcli on the PATH
+    echo "##vso[task.prependpath]$HOME/.local/bin"
+  displayName: Install CAT CLI
+  workingDirectory: $(Agent.TempDirectory)
+  env:
+    CAT_VERSION: $(CAT_VERSION)
 
-    # The project asks for TestResults/cat-junit.xml. The PowerShell module does not fail the step on a
-    # failed test; this step does.
-    - task: PublishTestResults@2
-      displayName: Publish test results
-      condition: succeededOrFailed()
-      inputs:
-        testResultsFormat: JUnit
-        searchFolder: $(Build.SourcesDirectory)/sample-projects/files-sql-server-power-bi/real/TestResults
-        testResultsFiles: cat-junit.xml
-        failTaskOnFailedTests: true
+# A scheduled run has Schedule in BUILD_REASON and the display name of its schedule in
+# BUILD_CRONSCHEDULE_DISPLAYNAME. Any other run, after the load or by hand, runs the tests tagged after-every-load.
+- script: |
+    case "$BUILD_REASON/$BUILD_CRONSCHEDULE_DISPLAYNAME" in
+      Schedule/weekly)  catcli run -p shop.cat.yaml -l Error ;;
+      Schedule/nightly) catcli run -p shop.cat.yaml -l Error -e weekly ;;
+      *)                catcli run -p shop.cat.yaml -l Error -i after-every-load ;;
+    esac
+  displayName: Run the tests
+  workingDirectory: $(Build.SourcesDirectory)/sample-projects/files-sql-server-power-bi/real
+  env:
+    # CAT reads these itself: the license key, and every %NAME% of the project file.
+    CAT_LICENSE_KEY: $(CAT_LICENSE_KEY)
+    SHOP_FILES: $(SHOP_FILES)
+    SHOP_SQL_CONNECTION: $(SHOP_SQL_CONNECTION)
+    PBI_WORKSPACE_URL: $(PBI_WORKSPACE_URL)
+    PBI_SP_USER: $(PBI_SP_USER)
+    PBI_SP_SECRET: $(PBI_SP_SECRET)
+
+# The Output of the project writes TestResults/cat-junit.xml next to the project file.
+- task: PublishTestResults@2
+  displayName: Publish test results
+  condition: always()
+  inputs:
+    testResultsFormat: JUnit
+    searchFolder: $(Build.SourcesDirectory)/sample-projects/files-sql-server-power-bi/real/TestResults
+    testResultsFiles: cat-junit.xml

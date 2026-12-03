@@ -63,6 +63,10 @@ runs, `after-every-load`, `nightly` or `weekly`. A tag is what `-i` and `-e` sel
 | The warehouse keeps its rules | 9 | 2 | 7 | Keys, duplicates, missing values, ranges, and the rules of the business |
 | The semantic model | 5 | 2 | 3 | Does the Power BI model return what the warehouse holds? |
 
+In the twin, Staging is the landing files themselves, so the two tests of Landing to staging and
+the test Staging has the columns of the landing files compare a file with itself and cannot fail.
+Only the real project tests that step.
+
 The 22 failures, and what each found:
 
 | Test | What it found |
@@ -70,7 +74,7 @@ The 22 failures, and what each found:
 | Partner delivery, every order date is a date written as agreed | Order MP-70017 has `01.07.2026` |
 | Partner delivery, the file matches the control workbook | The workbook declares 1142.7, the file adds up to 1130.2 |
 | Structure, the warehouse has the tables of the design | `dim_product`: built for the model, never added to the design workbook |
-| Structure, every column has the name and the type of the design | Nine differences: `dim_customer.segment` and `fact_order_lines.loaded_at` are in the design only, `fact_order_lines.quantity` is decimal and not integer, the five columns of `dim_product` are not in the design |
+| Structure, every column has the name and the type of the design | Nine differences: `dim_customer.segment` and `fact_order_lines.loaded_at` are in the design only, `fact_order_lines.quantity` is decimal and not integer, the six columns of `dim_product` are not in the design |
 | Structure, every table of the warehouse has the column `loaded_at` | `fact_order_lines` has none |
 | Loads, every table of the warehouse has as many rows as in staging | Order lines: 492 in the warehouse, 498 in staging. The orders agree by chance: two are missing, one is twice, one is only in the warehouse |
 | Loads, orders and their totals per day match staging | Five days: 28 January, 26 March, 17, 25 and 26 June |
@@ -102,7 +106,10 @@ not say which of the two is right; they say the two disagree, and where.
   `sets match`, or `first contains second`. `Key` names the column that identifies a row,
   `Sort data: true` lets CAT sort both sets itself, `Tolerance: 0.01` lets two numbers that
   differ by up to a cent count as equal, and `Maximum errors logged` sets how many
-  differences the failure message shows. They are explained in
+  differences the failure message shows. A key may name a column or give its position: three
+  of the model tests use `Key: 1`, the first column, because the DAX and the SQL name it
+  differently (`'Date'[Month]` against `month`). Columns are compared by position, not by
+  name: the first with the first, the second with the second. They are explained in
   [compare data across systems](../../testing-patterns/compare-data-across-systems/) and in
   [Order and key](https://docs.justcat.it/reference/tests/order-and-key/),
   [Tolerance](https://docs.justcat.it/reference/tests/tolerance/) and
@@ -120,10 +127,12 @@ not say which of the two is right; they say the two disagree, and where.
   dates, so that the result is the same on any day; the comment in the file says what a
   project that tests last night's load writes instead. See
   [incremental loads](../../testing-patterns/incremental-loads/).
-- **The tests of the structure** read the catalog: `information_schema.tables` and
-  `information_schema.columns`, which SQL Server and DuckDB both have. The design says types
-  by family (`integer`, `decimal`, `text`, `date`, `timestamp`), so a `CASE` maps the engine's
-  own names onto them. See [schemas and metadata](../../testing-patterns/schemas-and-metadata/).
+- **The tests of the structure** read the catalog: `INFORMATION_SCHEMA.TABLES` and
+  `INFORMATION_SCHEMA.COLUMNS`, which SQL Server and DuckDB both have; the real project writes
+  them in upper case, because a SQL Server database with a case-sensitive collation rejects
+  lower case. The design says types by family (`integer`, `decimal`, `text`, `date`,
+  `timestamp`), so a `CASE` maps the engine's own names onto them; the lists of the two files
+  differ because the two engines name the same types differently. See [schemas and metadata](../../testing-patterns/schemas-and-metadata/).
 - **`Provider` and `Technology`** are in every data source. The provider is how CAT connects:
   [`Csv@2`](https://docs.justcat.it/reference/data-sources/providers/csv-2/) and
   [`Excel@2`](https://docs.justcat.it/reference/data-sources/providers/excel-2/) load files
@@ -139,9 +148,9 @@ not say which of the two is right; they say the two disagree, and where.
 
 ## The Power BI tests, and their stand-in
 
-The five tests of the suite The semantic model, and the one that asks whether the model
-answers, run a DAX query on the model and a SQL query on the warehouse. A model needs Power
-BI, so the twin cannot run DAX. Each of these tests keeps the real DAX in a comment above a
+The five tests of the suite The semantic model run a DAX query on the model and a SQL query on
+the warehouse; the test that asks whether the model answers runs one DAX query. A model needs
+Power BI, so the twin cannot run DAX. Each of these tests keeps the real DAX in a comment above a
 query that returns what the DAX returns, run on the warehouse files:
 
 ```yaml
@@ -157,8 +166,8 @@ BI Desktop. Its measures, and the DAX of these tests, are explained there.
 
 ## The real project
 
-[`real/shop.cat.yaml`](real/shop.cat.yaml) opens without any setup (`catcli show -p
-shop.cat.yaml --tests`). To run it, build the landscape and set what the data sources read
+[`real/shop.cat.yaml`](real/shop.cat.yaml) opens with no environment variable set (`catcli
+show -p shop.cat.yaml --tests`), on a plan that has outputs: see below. To run it, build the landscape and set what the data sources read
 from the environment. A value in a project file written as `%NAME%` is replaced with the
 environment variable `NAME` when the project opens
 ([Environment variables](https://docs.justcat.it/reference/project-file/environment-variables/)).
@@ -170,7 +179,9 @@ environment variable `NAME` when the project opens
 | `PBI_WORKSPACE_URL` | The XMLA address of the Power BI workspace that holds the model: `powerbi://api.powerbi.com/v1.0/myorg/<workspace>` |
 | `PBI_SP_USER`, `PBI_SP_SECRET` | The service principal that may read the model, `app:<application id>@<tenant id>` and its secret |
 
-1. Build the database with the [setup scripts](real/setup/).
+1. Build the database with the [setup scripts](real/setup/). They fill staging and the
+   warehouse both from the files; nothing in this sample loads staging into the warehouse,
+   because that load is your own, and the sample only tests it.
 2. Publish [`data/power-bi/`](../../data/power-bi/) as a semantic model named `Shop` to a
    workspace on a capacity that has the XMLA endpoint, and give the service principal access
    to it: [Test a semantic model in a workspace](https://docs.justcat.it/how-to-guides/data-platforms/power-bi/test-a-semantic-model-in-a-workspace/).
@@ -184,13 +195,21 @@ catcli run -p shop.cat.yaml -l Error
 The project writes its results into the table `dbo.CatTestResult` of the same database,
 which CAT creates when the account may, and into `TestResults/cat-junit.xml`; see
 [SQL Server output](https://docs.justcat.it/reference/outputs/sqlserver/) and
-[JUnit](https://docs.justcat.it/reference/outputs/junit/). A project with outputs needs a
-plan that includes them: [Compare plans](https://docs.justcat.it/compare-plans/).
+[JUnit](https://docs.justcat.it/reference/outputs/junit/). The free Starter plan writes no
+outputs, and it refuses to open a project that has an `Output` section, so the real project
+needs the Team or the Enterprise plan; the twin has its `Output` commented out for that reason
+([Compare plans](https://docs.justcat.it/compare-plans/)).
 
-[`real/pipeline/azure-pipelines.yml`](real/pipeline/azure-pipelines.yml) runs the project in
-an Azure DevOps pipeline: after a load with the tag `after-every-load`, every night without
-the weekly tests, every Sunday with all of them. It publishes the JUnit file to the Tests
-tab. A run inside a pipeline needs the Enterprise plan and its license key
+[`real/pipeline/azure-pipelines.yml`](real/pipeline/azure-pipelines.yml) runs the project
+with CAT CLI in an Azure DevOps pipeline, installed at a pinned version with its hash checked.
+When the pipeline that loads the warehouse completes (named under `resources`, change it to
+yours) or when you start it by hand, it runs `catcli run -i after-every-load`; the schedule
+`nightly`, Monday to Saturday at 3:00 UTC, runs `catcli run -e weekly`; the schedule `weekly`,
+Sunday at 3:00 UTC, runs every test. If schedules are also set for the pipeline in the web
+interface, those run and the two of the file do not. The step goes red when a test does not
+pass, and the next step publishes the JUnit file to the Tests tab all the same. On the data
+of this sample every run goes red, because tests fail on the planted flaws. A run inside a
+pipeline needs the Enterprise plan and its license key
 ([CAT in Azure DevOps Pipelines](https://docs.justcat.it/how-to-guides/pipelines-and-schedulers/cat-in-azure-devops-pipelines/)).
 
 ### What was run, and what was not
