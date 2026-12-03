@@ -71,8 +71,11 @@ tag, `-e nightly` all the others ([run](https://docs.justcat.it/reference/cat-cl
 
 The data has the flaws listed in [`data/README.md`](../../data/README.md), and the twin adds two
 things that went wrong in the loads, written by [`make_layers.py`](runnable/data/make_layers.py):
-order 1185 was loaded twice into bronze, and payments 5008 and 5100 never arrived. Totals are
-from a run of the twin.
+order 1185 was loaded twice into bronze, and payments 5008 and 5100 never arrived. The layers
+are as the night of 28 to 29 June left them: at 1:30 bronze is rebuilt from a full export of
+the source systems and silver cleaned from it; at 2:00 gold, the warehouse of `data/warehouse`
+that has loaded nightly since 5 January, takes the orders of the day before. Totals are from a
+run of the twin.
 
 | Test (suite, then name) | Result | What it found |
 |---|---|---|
@@ -155,12 +158,15 @@ them.
   the real project above the SQL that stands in for it. The model is the one of
   `data/power-bi/` of this repository.
 - **Outputs.** The real project writes one row per test into the table
-  `public.cat_test_result` of a PostgreSQL database and a JUnit file `TestResults/cat-junit.xml`
-  ([PostgreSQL output](https://docs.justcat.it/reference/outputs/postgres/),
-  [JUnit](https://docs.justcat.it/reference/outputs/junit/)). The twin has them commented out
-  with `# Commented out so that the example runs on the Starter plan.`, because the Starter
-  plan refuses a project with an output. For the same reason the real project needs a plan
-  with outputs; with the `Output` section commented out it opens on any plan.
+  `public.cat_test_result` of a PostgreSQL database and a JUnit file `TestResults/cat-junit.xml`;
+  a relative path is resolved against the folder of the project file, so the file lands in
+  `real/TestResults/` ([PostgreSQL output](https://docs.justcat.it/reference/outputs/postgres/),
+  [JUnit](https://docs.justcat.it/reference/outputs/junit/),
+  [settings](https://docs.justcat.it/reference/outputs/settings/)). The twin has them commented
+  out with `# Commented out so that the example runs on the Starter plan.`, because the Starter
+  plan refuses a project with an output. For the same reason the real project needs the Team
+  or the Enterprise plan; with the `Output` section commented out it opens on any plan. The
+  pipeline below needs Enterprise in any case.
 
 ## The real project
 
@@ -186,7 +192,7 @@ answers.
 | `CUSTOMER_SYSTEM_CONNECTION` | A MySqlConnector connection string, for example `Server=localhost;Database=shop;User ID=cat_tester;Password=...` |
 | `PRODUCT_SYSTEM_CONNECTION` | An Oracle connection string, for example `Data Source=localhost:1521/FREEPDB1;User Id=shop;Password=...` |
 | `DATABRICKS_HOST`, `DATABRICKS_HTTP_PATH`, `DATABRICKS_TOKEN` | The server hostname and HTTP path of a SQL warehouse, and a personal access token ([Test Databricks](https://docs.justcat.it/how-to-guides/data-platforms/test-databricks/)) |
-| `POWERBI_WORKSPACE_URL`, `POWERBI_USER`, `POWERBI_SECRET` | The workspace connection URL, and the service principal that may read the model ([Test a semantic model in a workspace](https://docs.justcat.it/how-to-guides/data-platforms/power-bi/test-a-semantic-model-in-a-workspace/)) |
+| `POWERBI_WORKSPACE_URL`, `POWERBI_USER`, `POWERBI_SECRET` | The workspace connection URL, the service principal that may read the model, written `app:<application id>@<tenant id>`, and its secret ([Test a semantic model in a workspace](https://docs.justcat.it/how-to-guides/data-platforms/power-bi/test-a-semantic-model-in-a-workspace/)) |
 | `RESULTS_CONNECTION` | An Npgsql connection string of the database that keeps the results; CAT creates `public.cat_test_result` there when the user may |
 
 To build the landscape: run the two scripts of each source system in its database, then the
@@ -209,10 +215,26 @@ Databricks here.
 ### The pipeline
 
 [`real/pipeline/cat-tests.yml`](real/pipeline/cat-tests.yml) is a GitHub Actions workflow;
-copy it to `.github/workflows/`. The load pipeline sends the event `load-finished` when a load
-ends and the tests tagged `after-every-load` run; every night the tests tagged `nightly`;
-every Monday those tagged `weekly`. It installs a pinned CAT CLI, gives CAT the license key
-from the secret `CAT_LICENSE_KEY`, and publishes the JUnit file as a check. A run inside
+copy it to `.github/workflows/`. When a load ends the tests tagged `after-every-load` run (23
+of the 39: the suites Sources are ready and Structure, the counts and the last 14 days of
+Loads, *Silver holds every order once* and *The model returns revenue*); every night at 5:00
+UTC, after the night's load, the tests tagged `nightly`; every Monday at 5:30 UTC those tagged
+`weekly`. The event `load-finished` is sent by your load pipeline, not by this workflow: its
+last step calls `POST https://api.github.com/repos/<owner>/<repo>/dispatches` with
+`{"event_type": "load-finished"}` and a token that may start workflows in this repository (a
+classic personal access token needs the `repo` scope), kept as a secret on the load side
+([Create a repository dispatch event](https://docs.github.com/en/rest/repos/repos#create-a-repository-dispatch-event)).
+The workflow installs the CAT CLI of the version in the repository variable `CAT_VERSION` and
+stops at once with a message when the variable is empty, gives CAT the license key from the
+secret `CAT_LICENSE_KEY`, and publishes the JUnit file as a check.
+
+| Set in the repository | Kind | What it holds |
+|---|---|---|
+| `CAT_VERSION` | variable | The CAT CLI version to install, for example `3.3.0` |
+| `CAT_LICENSE_KEY` | secret | The Enterprise license key |
+| the variables of the table above | secrets | The connections |
+
+A run inside
 GitHub Actions is an autonomous run and needs the Enterprise plan, unlocked by that key; see
 [CAT in GitHub Actions](https://docs.justcat.it/how-to-guides/pipelines-and-schedulers/cat-in-github-actions/)
 and [Integrations](https://docs.justcat.it/reference/integrations/).
@@ -222,12 +244,25 @@ and [Integrations](https://docs.justcat.it/reference/integrations/).
 | Part | How |
 |---|---|
 | The twin | Run with CAT CLI 3.3.0 from a fresh clone: the 39 tests above |
-| `setup/postgres/` and `setup/mariadb/` | Run on PostgreSQL 17 and MariaDB 11, in Docker: the tables are created and loaded with 200 orders, 498 order lines, 166 payments and 50 customers |
-| The real project against PostgreSQL and MariaDB | Run as a copy of the file in which a second PostgreSQL database stood in for Databricks (`date_format` written as `to_char`, the catalog name left out) and a MariaDB table for Oracle, without the three model tests: 36 tests, 20 passed, 16 failed, the same sixteen that fail in the twin; the results table was created and filled |
-| `setup/oracle/` | Not run: there is no Oracle here. The `INSERT` statements load into MariaDB unchanged. |
-| `setup/databricks/`, the Databricks queries | Not run: written from the Databricks SQL documentation. The queries are the ones of the copy above, which ran on PostgreSQL. |
+| `setup/postgres/` and `setup/mariadb/` | Run on PostgreSQL 17 and MariaDB 11.8, in Docker: the tables are created and loaded with 200 orders, 498 order lines, 166 payments and 50 customers |
+| The PostgreSQL and MariaDB queries of the real project | All twelve run on those two databases with `catcli exec -p databases-databricks-power-bi.cat.yaml -d "<data source>" -c "<query>"`, each query copied from the real file unchanged: the queries of the data sources Orders system and Customer system, in the suites Sources are ready, Loads, Reconciliation and Power BI model. Each returned its rows: 200 orders, 498 lines and 166 payments in the counts, 50 customers, six months. They were run this way and not with `catcli run`, because a run stops when a data source of the project cannot be reached, and Oracle, Databricks and Power BI cannot be reached here. |
+| `setup/oracle/`, the Oracle query | Not run: there is no Oracle here. The query is written with `FETCH FIRST 1 ROWS ONLY`, Oracle has no `LIMIT`. |
+| `setup/databricks/`, the Databricks queries | Not run: there is no Databricks here; written from the Databricks SQL documentation. The two templates of the Structure suite count the matching rows of `information_schema.columns` in a subquery, so that no query is a `SELECT` without `FROM`. |
 | The DAX statements | The statement that returns revenue per month was run against a published copy of the model of `data/power-bi/`, outside CAT; `EVALUATE ROW("Revenue", [Revenue])` was not run. None was run through CAT with a service principal. |
 | `pipeline/cat-tests.yml` | Not run |
+
+## How the two sides of a comparison meet
+
+- **Numbers of different types compare as numbers.** `count(*)` is a `bigint` in PostgreSQL,
+  MariaDB and Databricks and a `NUMBER` in Oracle; values that can be read as numbers are
+  compared as numbers ([Sets match](https://docs.justcat.it/reference/tests/expectations/sets-match/#how-the-comparison-runs)),
+  and an `int` key against a `bigint` key is fine ([Order and key](https://docs.justcat.it/reference/tests/order-and-key/#rules-for-key-columns)).
+- **A key column's name ignores case, its values do not.** `Key: table_name` finds the column
+  however a database spells its name. Values of a text key are matched with their case: a run
+  with `DIM_COUNTRY` on one side and `dim_Country` on the other failed. The keys here are
+  safe: Unity Catalog stores all object names in lower case
+  ([Names](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-names)), and
+  `tables.csv` writes them so.
 
 ## Read more
 

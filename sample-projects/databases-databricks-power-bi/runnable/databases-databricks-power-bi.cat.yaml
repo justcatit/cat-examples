@@ -166,9 +166,9 @@ Tests:
   Data source: Bronze
   Query: |
     SELECT '_ingested_at' AS missing_column
-    WHERE NOT EXISTS (
-      SELECT 1 FROM information_schema.columns
-      WHERE table_schema = 'Bronze' AND table_name = '%TABLE_NAME%' AND column_name = '_ingested_at')
+    FROM (SELECT count(*) AS found FROM information_schema.columns
+          WHERE table_schema = 'Bronze' AND table_name = '%TABLE_NAME%' AND column_name = '_ingested_at') AS c
+    WHERE found = 0
   Expectation: set is empty
   Metadata: Bronze tables
   Tags: owner-data-team, priority-medium, after-every-load
@@ -180,9 +180,9 @@ Tests:
   Data source: Gold
   Query: |
     SELECT 'loaded_at' AS missing_column
-    WHERE NOT EXISTS (
-      SELECT 1 FROM information_schema.columns
-      WHERE table_schema = 'Gold' AND table_name = '%TABLE_NAME%' AND column_name = 'loaded_at')
+    FROM (SELECT count(*) AS found FROM information_schema.columns
+          WHERE table_schema = 'Gold' AND table_name = '%TABLE_NAME%' AND column_name = 'loaded_at') AS c
+    WHERE found = 0
   Expectation: set is empty
   Metadata: Gold tables
   Tags: owner-data-team, priority-medium, after-every-load

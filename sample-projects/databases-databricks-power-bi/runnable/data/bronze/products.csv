@@ -1,21 +1,21 @@
 product_id,name,category,unit_price,_ingested_at
-101,Espresso beans 1 kg,Coffee,18.90,2026-06-30 03:00:00
-102,Filter beans 1 kg,Coffee,16.50,2026-06-30 03:00:00
-103,Decaf beans 500 g,Coffee,11.20,2026-06-30 03:00:00
-104,Green tea 100 g,Tea,7.40,2026-06-30 03:00:00
-105,Black tea 100 g,Tea,6.90,2026-06-30 03:00:00
-106,Herbal tea 100 g,Tea,6.20,2026-06-30 03:00:00
-107,Hand grinder,Equipment,49.00,2026-06-30 03:00:00
-108,Pour-over kettle,Equipment,64.00,2026-06-30 03:00:00
-109,French press 1 l,Equipment,29.50,2026-06-30 03:00:00
-110,Paper filters 100 pcs,Accessories,4.80,2026-06-30 03:00:00
-111,Milk jug 350 ml,Accessories,12.90,2026-06-30 03:00:00
-112,Tamper 58 mm,Accessories,21.00,2026-06-30 03:00:00
-113,"Espresso cups, set of 2",Tableware,15.00,2026-06-30 03:00:00
-114,"Tea glasses, set of 2",Tableware,13.50,2026-06-30 03:00:00
-115,Travel mug 400 ml,Tableware,19.90,2026-06-30 03:00:00
-116,Cleaning tablets 20 pcs,Accessories,8.70,2026-06-30 03:00:00
-117,Scale with timer,Equipment,34.00,2026-06-30 03:00:00
-118,Cold brew bottle,Equipment,27.00,2026-06-30 03:00:00
-119,Chai blend 100 g,Tea,7.90,2026-06-30 03:00:00
-120,Gift box,Gifts,39.00,2026-06-30 03:00:00
+101,Espresso beans 1 kg,Coffee,18.90,2026-06-29 01:30:00
+102,Filter beans 1 kg,Coffee,16.50,2026-06-29 01:30:00
+103,Decaf beans 500 g,Coffee,11.20,2026-06-29 01:30:00
+104,Green tea 100 g,Tea,7.40,2026-06-29 01:30:00
+105,Black tea 100 g,Tea,6.90,2026-06-29 01:30:00
+106,Herbal tea 100 g,Tea,6.20,2026-06-29 01:30:00
+107,Hand grinder,Equipment,49.00,2026-06-29 01:30:00
+108,Pour-over kettle,Equipment,64.00,2026-06-29 01:30:00
+109,French press 1 l,Equipment,29.50,2026-06-29 01:30:00
+110,Paper filters 100 pcs,Accessories,4.80,2026-06-29 01:30:00
+111,Milk jug 350 ml,Accessories,12.90,2026-06-29 01:30:00
+112,Tamper 58 mm,Accessories,21.00,2026-06-29 01:30:00
+113,"Espresso cups, set of 2",Tableware,15.00,2026-06-29 01:30:00
+114,"Tea glasses, set of 2",Tableware,13.50,2026-06-29 01:30:00
+115,Travel mug 400 ml,Tableware,19.90,2026-06-29 01:30:00
+116,Cleaning tablets 20 pcs,Accessories,8.70,2026-06-29 01:30:00
+117,Scale with timer,Equipment,34.00,2026-06-29 01:30:00
+118,Cold brew bottle,Equipment,27.00,2026-06-29 01:30:00
+119,Chai blend 100 g,Tea,7.90,2026-06-29 01:30:00
+120,Gift box,Gifts,39.00,2026-06-29 01:30:00

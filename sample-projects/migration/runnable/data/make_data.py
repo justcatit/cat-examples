@@ -4,14 +4,18 @@ Standard library only. The files are committed, so nobody has to run this. Runni
 writes the same files.
 
     old/  the shop's old warehouse, the tables as they are on SQL Server today. Built from
-          data/shop and the customer keys of data/warehouse. Nothing is wrong in it: the
-          migration is tested against it.
+          data/shop and the customer keys of data/warehouse; the one change is that customer 4
+          is spelled with the accents of her name, "Clára Horák", where data/shop writes
+          "Clara Horak". Nothing is wrong in it: the migration is tested against it.
     new/  the new platform as it is after wave 3 of 4. What went wrong on the way, on purpose:
-          - dim_customer: customer 50 was not loaded, and the name of customer 4 was damaged
-            (an encoding problem, "Clara" became "ClÃ¡ra")
-          - fact_orders: three orders lost their cents (decimal(10,0) instead of decimal(10,2))
-          - fact_payments: the column amount is called payment_amount, and four payments are a
-            day late (a time zone shifted the date)
+          - dim_customer: customer 50 was not loaded, and the name of customer 4 was damaged:
+            the export wrote it in UTF-8 and the load read it as Windows-1252, so every "á"
+            became "Ã¡" and "Clára Horák" became "ClÃ¡ra HorÃ¡k"
+          - fact_orders: the totals of three orders were rounded to whole euros (the column
+            was created as decimal(10,0) instead of decimal(10,2)), 113.40 became 113
+          - fact_payments: the column amount is called payment_amount, and four payments have
+            the date they had when wave 3 copied the table: the old warehouse corrected them
+            afterwards, one day earlier, and nobody copied the correction
           agg_daily_revenue, wave 4, is not migrated yet, so it has no file.
 
     python make_data.py
@@ -19,6 +23,7 @@ writes the same files.
 import csv
 from collections import defaultdict
 from datetime import date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
@@ -58,8 +63,10 @@ old["dim_date"] = (["date_key", "full_date", "year", "month", "day_of_week"],
                    [[d.strftime("%Y%m%d"), d.isoformat(), d.year, d.month, d.isoweekday()] for d in days])
 old["dim_product"] = (["product_key", "product_id", "product_name", "category", "unit_price"],
                       [[product_key[p[0]], p[0], p[1], p[2], p[3]] for p in products])
+ACCENTED = {"4": "Clára Horák"}
 old["dim_customer"] = (["customer_key", "customer_id", "customer_name", "email", "country_code", "created_on"],
-                       sorted([[customer_key[c[0]], c[0], c[1], c[2], c[3], c[4]] for c in customers],
+                       sorted([[customer_key[c[0]], c[0], ACCENTED.get(c[0], c[1]), c[2], c[3], c[4]]
+                               for c in customers],
                               key=lambda r: int(r[0])))
 # an order of an unknown customer is booked on the key -1, as the warehouse always did
 old["fact_orders"] = (["order_id", "customer_key", "order_date", "order_status", "order_total"],
@@ -86,19 +93,20 @@ header, rows = new["dim_customer"]
 rows = [r for r in rows if r[1] != "50"]
 for r in rows:
     if r[1] == "4":
-        r[2] = r[2].replace("a", "Ã¡", 1)
+        r[2] = r[2].encode("utf-8").decode("cp1252")
 new["dim_customer"] = (header, rows)
 
 header, rows = new["fact_orders"]
-lost_cents = 0
+rounded = 0
 for r in rows:
-    if lost_cents < 3 and float(r[4]) != int(float(r[4])):
-        r[4] = str(round(float(r[4])))
-        lost_cents += 1
+    if rounded < 3 and Decimal(r[4]) != Decimal(r[4]).to_integral_value():
+        r[4] = str(Decimal(r[4]).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        rounded += 1
 new["fact_orders"] = (header, rows)
 
 header, rows = new["fact_payments"]
 header = [("payment_amount" if h == "amount" else h) for h in header]
+# the old warehouse moved these four a day earlier after the copy; the new platform kept the date before
 for r in rows[2:6]:
     r[2] = (datetime.strptime(r[2], "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
 new["fact_payments"] = (header, rows)

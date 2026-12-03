@@ -3,16 +3,24 @@
 Standard library only. The files are committed, so nobody has to run this. Running it again
 writes the same files.
 
-    bronze/  what the loads copied from the three source systems, as it arrived, with the
-             column _ingested_at. Two things went wrong on the way, on purpose:
-             - order 1185 was loaded twice (a rerun of the load), the second time at 05:30
+    The lakehouse loads every night. At 1:30 bronze is rebuilt from a full export of the three
+    source systems, silver is cleaned from it, and at 2:00 gold takes the orders of the day
+    before (gold is the warehouse of data/warehouse, which has loaded nightly since it went live
+    on 5 January 2026). The files are the layers as the last night left them, the night of
+    28 to 29 June: the orders end on 26 June, the payments on 28 June.
+
+    bronze/  the export of that night, as it arrived, with the column _ingested_at, the time of
+             the load. Two things went wrong on the way, on purpose:
+             - order 1185 was loaded twice: the load of the orders ran again at 1:50 and
+               appended its rows instead of replacing them
              - payments 5008 and 5100 never arrived
     silver/  bronze, cleaned: one row per key (the latest load wins), text trimmed, e-mail
              addresses and statuses in lower case, no _ingested_at. It does not correct the
              shop's own flaws (an order of an unknown customer, a negative quantity, ...).
     gold/    the warehouse of data/warehouse as it is, plus dim_product, which that folder
-             does not have. Only dim_product is written here; the other three tables are
-             read from data/warehouse by the project file.
+             does not have, loaded once when the warehouse went live. Only dim_product is
+             written here; the other three tables are read from data/warehouse by the project
+             file.
 
     python make_layers.py
 """
@@ -22,8 +30,8 @@ from pathlib import Path
 here = Path(__file__).resolve().parent
 shop = here.parents[3] / "data" / "shop"
 
-LOADED = "2026-06-30 03:00:00"
-RERUN = "2026-06-30 05:30:00"
+LOADED = "2026-06-29 01:30:00"
+RERUN = "2026-06-29 01:50:00"
 DUPLICATED_ORDER = "1185"
 LOST_PAYMENTS = {"5008", "5100"}
 KEYS = {

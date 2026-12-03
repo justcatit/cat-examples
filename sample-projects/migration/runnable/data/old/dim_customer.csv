@@ -15,7 +15,7 @@ customer_key,customer_id,customer_name,email,country_code,created_on
 14,27,Hugo Engel,hugo.engel27@example.com,PL,2024-08-28
 15,1,Marta Dvorak,marta.dvorak1@example.com,PL,2024-08-29
 16,30,David Horak,david.horak30@example.com,AT,2024-08-31
-17,4,Clara Horak,clara.horak4@example.com,PL,2024-09-03
+17,4,Clára Horák,clara.horak4@example.com,PL,2024-09-03
 18,21,Filip Garcia,filip.garcia21@example.com,CZ,2024-09-25
 19,22,Tereza Berg,tereza.berg22@example.com,AT,2024-10-19
 20,26,Pavel Ivanov,pavel.ivanov26@example.com,DE,2024-11-18

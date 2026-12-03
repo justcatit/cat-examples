@@ -24,6 +24,5 @@ CREATE TABLE IF NOT EXISTS cat_examples.migrated.fact_order_lines (
 CREATE TABLE IF NOT EXISTS cat_examples.migrated.fact_payments (
   payment_id INT, order_id INT, paid_on DATE, amount DECIMAL(10,2), method STRING);
 
--- Wave 4
-CREATE TABLE IF NOT EXISTS cat_examples.migrated.agg_daily_revenue (
-  order_date DATE, orders INT, revenue DECIMAL(12,2));
+-- Wave 4, agg_daily_revenue, is not created here: wave 4 creates it. Until then its tests fail
+-- or end in Error, as the README of the sample says.

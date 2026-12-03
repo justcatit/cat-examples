@@ -161,7 +161,7 @@ INSERT INTO dbo.dim_customer ([customer_key], [customer_id], [customer_name], [e
 (14, 27, N'Hugo Engel', N'hugo.engel27@example.com', N'PL', N'2024-08-28'),
 (15, 1, N'Marta Dvorak', N'marta.dvorak1@example.com', N'PL', N'2024-08-29'),
 (16, 30, N'David Horak', N'david.horak30@example.com', N'AT', N'2024-08-31'),
-(17, 4, N'Clara Horak', N'clara.horak4@example.com', N'PL', N'2024-09-03'),
+(17, 4, N'Clára Horák', N'clara.horak4@example.com', N'PL', N'2024-09-03'),
 (18, 21, N'Filip Garcia', N'filip.garcia21@example.com', N'CZ', N'2024-09-25'),
 (19, 22, N'Tereza Berg', N'tereza.berg22@example.com', N'AT', N'2024-10-19'),
 (20, 26, N'Pavel Ivanov', N'pavel.ivanov26@example.com', N'DE', N'2024-11-18'),

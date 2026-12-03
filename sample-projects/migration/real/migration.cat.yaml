@@ -47,7 +47,9 @@ Queries:
 
 #====================  Output  ====================================================================#
 # A real project keeps its results. One row per test goes into a table, and a JUnit file is what
-# the scheduler's log points to. Both outputs need the Enterprise plan.
+# the scheduler's log points to. Outputs need the Team or the Enterprise plan (the Starter plan
+# refuses a project with an output); a run from cron needs Enterprise anyway. A relative File is
+# resolved against the folder of this project file: real/TestResults/cat-junit.xml.
 Output:
 - Database: Results
   Table: dbo.CatTestResult
@@ -67,9 +69,9 @@ Tests:
   First query: SELECT table_name FROM "Plan"."migration_plan"
   Second data source: Old warehouse
   Second query: |
-    SELECT table_name
+    SELECT TABLE_NAME AS table_name
     FROM INFORMATION_SCHEMA.TABLES
-    WHERE table_schema = 'dbo' AND table_type = 'BASE TABLE'
+    WHERE TABLE_SCHEMA = 'dbo' AND TABLE_TYPE = 'BASE TABLE'
   Expectation: sets match
   Key: table_name
   Sort data: true
@@ -100,12 +102,13 @@ Tests:
   Description: The table %TABLE_NAME% has other columns on the new platform than in the old warehouse. A column was renamed, dropped or moved. Every report that names the column breaks, and the rows below cannot be compared column by column.
   First data source: Old warehouse
   First query: |
-    SELECT column_name, ordinal_position
+    SELECT COLUMN_NAME AS column_name, ORDINAL_POSITION AS ordinal_position
     FROM INFORMATION_SCHEMA.COLUMNS
-    WHERE table_schema = 'dbo' AND table_name = '%TABLE_NAME%'
+    WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = '%TABLE_NAME%'
   Second data source: New platform
+  # SQL Server counts the columns from 1, the information schema of Databricks from 0.
   Second query: |
-    SELECT column_name, ordinal_position
+    SELECT column_name, ordinal_position + 1 AS ordinal_position
     FROM cat_examples.information_schema.columns
     WHERE table_schema = 'migrated' AND table_name = '%TABLE_NAME%'
   Expectation: sets match

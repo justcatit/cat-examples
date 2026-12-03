@@ -1,12 +1,22 @@
 # GitHub Actions workflow that runs the real project. Copy it to .github/workflows/ of your repository.
 #
 # Three things start it, and each runs the tests with the tag that belongs to it:
-#   - the load pipeline, when a load ends: it sends the event "load-finished" and the tests
-#     tagged after-every-load run (the cheap ones: counts, days, smoke)
-#   - every night at 2:00 UTC: the tests tagged nightly (full rows, ids, rules, reconciliation)
-#   - every Monday at 4:00 UTC: the tests tagged weekly (the Power BI model against the sources)
+#   - the load pipeline, when a load ends: the tests tagged after-every-load run, 23 of the 39.
+#     They are the suites Sources are ready and Structure (the tables of each layer, and the
+#     technical columns of every table), the counts and the last 14 days of the suite Loads,
+#     "Silver holds every order once" and "The model returns revenue".
+#     The load pipeline is yours, not this workflow: its last step sends the event with
+#       POST https://api.github.com/repos/<owner>/<repo>/dispatches
+#       {"event_type": "load-finished"}
+#     and a token that may start workflows in this repository (a classic personal access token
+#     needs the repo scope), kept as a secret on the load side.
+#   - every night at 5:00 UTC, after the night's load (it starts at 1:30 and gold is written at
+#     2:00): the tests tagged nightly (full rows, ids, rules, reconciliation)
+#   - every Monday at 5:30 UTC: the tests tagged weekly (the Power BI model against the sources)
+#   Move the two times when your load runs at another hour.
 #
 # A run inside GitHub Actions needs the Enterprise plan: the license key is the secret CAT_LICENSE_KEY.
+# The version of CAT CLI it installs is the repository variable CAT_VERSION, for example 3.3.0.
 # GitHub starts scheduled workflows only from the default branch.
 name: CAT tests of the shop lakehouse
 
@@ -14,8 +24,8 @@ on:
   repository_dispatch:
     types: [load-finished]
   schedule:
-    - cron: "0 2 * * *"
-    - cron: "0 4 * * 1"
+    - cron: "0 5 * * *"
+    - cron: "30 5 * * 1"
   workflow_dispatch:
     inputs:
       tag:
@@ -38,8 +48,8 @@ jobs:
         id: which
         run: |
           case "${{ github.event.schedule }}" in
-            "0 2 * * *") tag=nightly ;;
-            "0 4 * * 1") tag=weekly ;;
+            "0 5 * * *")  tag=nightly ;;
+            "30 5 * * 1") tag=weekly ;;
             *)           tag="${{ github.event.inputs.tag || 'after-every-load' }}" ;;
           esac
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -48,6 +58,10 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           set -e
+          if [ -z "$CAT_VERSION" ]; then
+            echo "::error::The repository variable CAT_VERSION is not set. Set it to the CAT CLI version to install, for example 3.3.0 (Settings, Secrets and variables, Actions, Variables)."
+            exit 1
+          fi
           curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz"
           curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
           sha256sum -c "cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"

@@ -44,7 +44,8 @@ for engine, tables in targets.items():
         header, body = rows[0], rows[1:]
         lines.append(f"-- {table}: {len(body)} rows from data/shop/{table}.csv")
         if engine == "oracle":
-            # Oracle has no multi-row VALUES: one INSERT per row
+            # Several rows in one VALUES came with Oracle Database 23ai; 19c and 21c take one
+            # row per INSERT, so one INSERT per row runs on all three
             for r in body:
                 values = ", ".join(literal(c, v, engine) for c, v in zip(header, r))
                 lines.append(f"INSERT INTO {table} ({', '.join(header)}) VALUES ({values});")

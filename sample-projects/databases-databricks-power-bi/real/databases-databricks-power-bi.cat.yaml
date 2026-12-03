@@ -74,7 +74,9 @@ Queries:
 
 #====================  Output  ====================================================================#
 # A real project keeps its results. One row per test goes into a table, and a JUnit file is what
-# the pipeline shows. Both outputs need the Enterprise plan; the file is written next to this one.
+# the pipeline shows. Outputs need the Team or the Enterprise plan (the Starter plan refuses a
+# project with an output); the pipeline needs Enterprise anyway. A relative File is resolved
+# against the folder of this project file: real/TestResults/cat-junit.xml.
 Output:
 - Database: Results
   Table: public.cat_test_result
@@ -123,7 +125,8 @@ Tests:
   Name: The product system has products
   Description: The products table of the product system is empty. Every order line has lost its product.
   Data source: Product system
-  Query: SELECT product_id FROM products LIMIT 1
+  # Oracle has no LIMIT; FETCH FIRST is Oracle 12c and later.
+  Query: SELECT product_id FROM products FETCH FIRST 1 ROWS ONLY
   Expectation: set is not empty
   Tags: owner-data-team, priority-high, after-every-load
 
@@ -167,9 +170,9 @@ Tests:
   Data source: Lakehouse
   Query: |
     SELECT '_ingested_at' AS missing_column
-    WHERE NOT EXISTS (
-      SELECT 1 FROM cat_examples.information_schema.columns
-      WHERE table_schema = 'bronze' AND table_name = '%TABLE_NAME%' AND column_name = '_ingested_at')
+    FROM (SELECT count(*) AS found FROM cat_examples.information_schema.columns
+          WHERE table_schema = 'bronze' AND table_name = '%TABLE_NAME%' AND column_name = '_ingested_at') AS c
+    WHERE found = 0
   Expectation: set is empty
   Metadata: Bronze tables
   Tags: owner-data-team, priority-medium, after-every-load
@@ -181,9 +184,9 @@ Tests:
   Data source: Lakehouse
   Query: |
     SELECT 'loaded_at' AS missing_column
-    WHERE NOT EXISTS (
-      SELECT 1 FROM cat_examples.information_schema.columns
-      WHERE table_schema = 'gold' AND table_name = '%TABLE_NAME%' AND column_name = 'loaded_at')
+    FROM (SELECT count(*) AS found FROM cat_examples.information_schema.columns
+          WHERE table_schema = 'gold' AND table_name = '%TABLE_NAME%' AND column_name = 'loaded_at') AS c
+    WHERE found = 0
   Expectation: set is empty
   Metadata: Gold tables
   Tags: owner-data-team, priority-medium, after-every-load
@@ -480,9 +483,9 @@ Tests:
     ORDER BY month
   Second data source: Orders system
   Second query: |
-    SELECT date_format(order_date, 'yyyy-MM') AS month, count(*) AS orders, round(sum(total), 2) AS revenue
+    SELECT to_char(order_date, 'YYYY-MM') AS month, count(*) AS orders, round(sum(total), 2) AS revenue
     FROM public.orders
-    GROUP BY date_format(order_date, 'yyyy-MM')
+    GROUP BY to_char(order_date, 'YYYY-MM')
     ORDER BY month
   Expectation: sets match
   Key: month
@@ -586,10 +589,10 @@ Tests:
     ORDER BY 'Date'[Month]
   Second data source: Orders system
   Second query: |
-    SELECT date_format(order_date, 'yyyy-MM') AS month, round(sum(total), 2) AS revenue
+    SELECT to_char(order_date, 'YYYY-MM') AS month, round(sum(total), 2) AS revenue
     FROM public.orders
     WHERE status <> 'cancelled'
-    GROUP BY date_format(order_date, 'yyyy-MM')
+    GROUP BY to_char(order_date, 'YYYY-MM')
     ORDER BY month
   Expectation: sets match
   Key: month

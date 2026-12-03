@@ -88,10 +88,10 @@ run of the twin with `-e wave-4`.
 | Plan: Every table of the old warehouse is in the plan | Failed | `staging_import_2019`: a table from an import of 2019 that nobody dropped and nobody planned. It would never have been moved, and never tested. |
 | Structure, Columns: fact_payments has the columns of the old warehouse | Failed | The column `amount` is `payment_amount` on the new platform |
 | Counts: dim_customer has as many rows as in the old warehouse | Failed | 50 in the old warehouse, 49 on the new platform |
-| Rows: dim_customer holds the rows of the old warehouse | Failed | Customer 50 was not loaded, and customer 4 is `ClÃ¡ra` for `Clara`: an encoding problem |
-| Rows: fact_orders holds the rows of the old warehouse | Failed | Orders 1001, 1002 and 1003 lost their cents: 113.40 became 113 |
-| Rows: fact_payments holds the rows of the old warehouse | Failed | Payments 5003 to 5006 are a day late: a time zone shifted the date |
-| Reconciliation: Revenue per month is the same in the old and the new warehouse | Failed | April, May and June, by 0.40, 0.20 and 0.50: the lost cents |
+| Rows: dim_customer holds the rows of the old warehouse | Failed | Customer 50 was not loaded, and customer 4 is `ClÃ¡ra HorÃ¡k` for `Clára Horák`: the export wrote the name in UTF-8 and the load read it as Windows-1252, so every `á` became `Ã¡` |
+| Rows: fact_orders holds the rows of the old warehouse | Failed | The totals of orders 1001, 1002 and 1003 were rounded to whole euros, because the column was created as `decimal(10,0)`: 113.40 became 113, 4.80 became 5, 55.50 became 56 |
+| Rows: fact_payments holds the rows of the old warehouse | Failed | Payments 5003 to 5006 are a day later than in the old warehouse: the old warehouse corrected their dates after wave 3 had copied the table, and the correction was never copied |
+| Reconciliation: Revenue per month is the same in the old and the new warehouse | Failed | April, May and June: 3010.40 became 3010.00, 3995.00 became 3995.20, 3271.80 became 3272.30, the rounding of the three totals |
 | Reconciliation: Every order on the new platform has its customer | Failed | Orders 1020, 1037, 1051, 1056, 1073 and 1130 point to customer key 44, which is customer 50, who was not loaded |
 | Structure, Counts and Rows of every other table of waves 1 to 3 | Passed | |
 
@@ -104,8 +104,9 @@ rows say so.
 In the full run the four tests of `agg_daily_revenue`, the table of wave 4, do not pass either.
 *agg_daily_revenue exists on the new platform* and *agg_daily_revenue has the columns of the
 old warehouse* fail: the table is not there, so it has no columns. The count and the rows
-cannot even be read, and end in Error with the message `Table with name agg_daily_revenue does
-not exist`.
+cannot even be read, and end in Error; in the twin the message is DuckDB's `Table with name
+agg_daily_revenue does not exist`, on Databricks it is Databricks' own. The setup script of
+the new platform does not create the table either: wave 4 does.
 
 ## What to look at in the project file
 
@@ -153,8 +154,26 @@ project expands to without running them.
   ([SQL Server output](https://docs.justcat.it/reference/outputs/sqlserver/),
   [JUnit](https://docs.justcat.it/reference/outputs/junit/)). The twin has them commented out
   with `# Commented out so that the example runs on the Starter plan.`, because the Starter
-  plan refuses a project with an output. For the same reason the real project needs a plan
-  with outputs; with the `Output` section commented out it opens on any plan.
+  plan refuses a project with an output. For the same reason the real project needs the Team
+  or the Enterprise plan; with the `Output` section commented out it opens on any plan. The
+  JUnit file's relative path is resolved against the folder of the project file, so it lands
+  in `real/TestResults/` ([settings](https://docs.justcat.it/reference/outputs/settings/)). The
+  cron job needs Enterprise in any case.
+- **The column positions are counted alike on both sides.** SQL Server's
+  `INFORMATION_SCHEMA.COLUMNS` counts `ORDINAL_POSITION` from 1, Databricks' from 0
+  ([COLUMNS](https://docs.databricks.com/aws/en/sql/language-manual/information-schema/columns)),
+  so the real project adds 1 on the Databricks side. DuckDB counts from 1 on both sides of the
+  twin.
+- **Names and numbers that meet across systems.** `count(*)` is an `int` in SQL Server and a
+  `bigint` in Databricks; values that can be read as numbers are compared as numbers
+  ([Sets match](https://docs.justcat.it/reference/tests/expectations/sets-match/#how-the-comparison-runs)).
+  `Key: table_name` finds the column whatever case the database gives its name, but the values
+  of a text key are matched with their case: a run with `DIM_COUNTRY` on one side and
+  `dim_Country` on the other failed. The plan writes the table names in lower case, the setup
+  script of SQL Server creates them so and SQL Server returns them as created, and Unity
+  Catalog stores all names in lower case
+  ([Names](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-names)). A plan
+  written `Dim_Country` against a table created `dim_country` would fail the plan test.
 
 ## The real project
 
@@ -164,7 +183,7 @@ project expands to without running them.
 |---|---|
 | `migration.cat.yaml` | The project |
 | `setup/sqlserver/` | `01-create-tables.sql` creates the database `cat_examples_migration` with the nine tables of the old warehouse, `02-load.sql` loads them. `make_load_script.py` writes the load script from the files of `runnable/data/old` |
-| `setup/databricks/01-create-tables.sql` | The tables of the new platform that the migration fills |
+| `setup/databricks/01-create-tables.sql` | The tables of waves 1 to 3 on the new platform, which the migration fills; wave 4 creates its own |
 | `pipeline/` | A cron job: `run-after-wave.sh`, `crontab.example`, `cat.env.example` |
 
 The migration itself is the data team's own (a Lakeflow job, a copy activity, a notebook);
@@ -205,9 +224,8 @@ key `CAT_LICENSE_KEY`; see
 | Part | How |
 |---|---|
 | The twin | Run with CAT CLI 3.3.0 from a fresh clone: the 35 tests above, and every command of the table "Run it after every wave" |
-| `setup/sqlserver/` | Run on SQL Server 2025: the database is created and loaded with the nine tables, about 1,250 rows in all |
-| The old-warehouse side of the real project | Run on that database: the test `Every table of the old warehouse is in the plan` of the real file failed on `staging_import_2019`, as in the twin |
-| The rest of the real project | Run as a copy of the file in which a second SQL Server database, loaded with the files of `runnable/data/new`, stood in for Databricks (the catalog names and `date_format` swapped for their T-SQL counterparts): 31 tests (`-e wave-4`), 23 passed, 8 failed, the same eight as in the twin |
+| `setup/sqlserver/` | Run on SQL Server 2025, before the name of customer 4 was given its accents: the database is created and loaded with the nine tables, about 1,250 rows in all. The load script now writes that name as `N'Clára Horák'`; not run again |
+| The real project | Not run since its queries changed (upper-case `INFORMATION_SCHEMA` columns, the `+ 1` on the Databricks positions): there is no SQL Server and no Databricks here. Before, the plan test of the real file failed on `staging_import_2019` against the SQL Server database, as in the twin, and a copy of the file with a second SQL Server database standing in for Databricks gave the twin's numbers |
 | `setup/databricks/`, the Databricks queries | Not run: written from the Databricks SQL documentation; there is no Databricks here |
 | `run-after-wave.sh` | Run by hand with the twin as its project: `run-after-wave.sh 2` ran 17 tests. Not run from cron. |
 
