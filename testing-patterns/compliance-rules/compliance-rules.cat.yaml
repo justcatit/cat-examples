@@ -67,7 +67,7 @@ Tests:
 - Suite: Personal data
   Test case: Erasure
   Name: Every erasure request was completed within a month
-  Description: An erasure request took longer than a month, or is not completed. The law gives one month.
+  Description: An erasure request took longer than a month, or is not completed. The shop's rule is one month.
   Data source: Compliance
   Query: |
     SELECT request_id, requested_on, completed_on

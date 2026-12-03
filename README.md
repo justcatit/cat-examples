@@ -16,7 +16,7 @@ of projects that work.
 | [`testing-patterns/`](testing-patterns/) | What to test and how: the shapes most data tests take, each as a project with its data. |
 | [`concepts/`](concepts/) | How a project is put together, one idea per folder. |
 | [`sample-projects/`](sample-projects/) | Whole projects as a data team would keep them, testing a solution from its sources to its reports. |
-| [`data/`](data/) | The small data set the examples share, as CSV files. |
+| [`data/`](data/) | The small data set the examples share: CSV files and two workbooks. |
 
 This is the beginning: each folder has its first example, and more are being added.
 

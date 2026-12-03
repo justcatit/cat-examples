@@ -10,8 +10,7 @@ Data sources:
   Connection string: ../../data/shop/*.csv
 
 Tests:
-# The connectivity test: it asks for no table, so it passes as soon as CAT has found and loaded
-# the files. A `Description` says what is wrong when the test fails; it is printed with the failure.
+# The connectivity test: it asks for no table, so it passes as soon as CAT runs. A `Description` says what is wrong when the test fails; it is printed with the failure.
 - Suite: Connectivity
   Name: CAT answers
   Description: The query returned nothing, although it asks for no table. Something is wrong with CAT or with the data source.

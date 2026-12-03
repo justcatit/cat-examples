@@ -21,8 +21,9 @@ catcli run -p csv.cat.yaml
   files, relative to the project file; `*.csv` takes every file of the folder. Each file
   becomes a table named after the data source and the file: `"Shop"."orders"`.
 - **CAT answers** is the connectivity test, `SELECT 'cat'`. It asks for no table, so it
-  passes as soon as CAT has found and loaded the files. When the path is wrong, the run stops
-  before any test, with a message that names the path.
+  passes as soon as CAT runs. When the folder in the path does not exist, the run stops
+  before any test, with a message that names the path. When the folder is there and a file
+  is not, the run goes on and the tests that read that file end with Error.
 - **The orders file has rows** expects at least one row in the orders file
   (`set is not empty`).
 - **The orders file holds 200 orders** expects an exact number of rows (`set row count`).

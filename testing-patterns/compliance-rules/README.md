@@ -49,6 +49,9 @@ not pass prints its details; see [run](https://docs.justcat.it/reference/cat-cli
 | orders keeps nothing older than 10 years | Passed | |
 | payments keeps nothing older than 10 years | Passed | |
 
+The periods here (a month to complete a request, three and ten years of retention) are
+made up for the example. Your own come from your lawyers, not from this file.
+
 The retention tests compare with today's date. Request 1 was completed on 20 October 2022,
 so its test fails on every day from 21 October 2025 on. The other two pass until the oldest
 order (6 January 2026) and the oldest payment (8 January 2026) are more than ten years old,
@@ -110,8 +113,8 @@ requests, the customers as sent to an analytics agency, and the retention period
   says `%TABLE_NAME%`, `%DATE_COLUMN%`, `%KEEP_YEARS%`, even in `Data source`. A new
   retention rule is a new row in the file, not a new test. See
   [Templates](https://docs.justcat.it/reference/tests/templates/).
-- **`Description` is the rule in plain words.** It is printed with the failure, so the run
-  reads as a record of which rule was checked and what broke it.
+- **`Description`** says what is wrong when the test fails, in words the person who owns
+  the rule understands. It is printed with the failure.
 - **`Tags`** say who owns a rule and how urgent it is: `owner-legal`, `priority-high`.
   `-i` (include tags) runs only the tests with that tag:
   `catcli run -p compliance-rules.cat.yaml -i priority-high`.
