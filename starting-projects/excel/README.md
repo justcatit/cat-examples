@@ -15,7 +15,7 @@ catcli run -p excel.cat.yaml -l Error
 😺 passed: 3     😿 failed: 0     🙀 error: 0     🐱 inconclusive: 0
 ```
 
-`-p` names the project file. `-l Error` sets the logging level so that a test that did not pass prints its details. All options are on [run](https://docs.justcat.it/reference/cat-cli/run/). `Provider` names the component CAT connects with; the number after the `@` is its version, and a newer version replaces an older one ([providers](https://docs.justcat.it/reference/data-sources/providers/overview/)). `Technology` is only a label: CAT Studio shows its icon and its connection form, and the other tools ignore it ([technologies](https://docs.justcat.it/reference/data-sources/technologies/)).
+`-p` names the project file. `-l Error` sets the logging level so that a test that did not pass prints its details. All options are on [run](https://docs.justcat.it/reference/cat-cli/run/). `Provider` names the component CAT connects with; the number after the `@` is its version ([why providers have versions](https://docs.justcat.it/reference/data-sources/providers/introduction/#versions), [all providers](https://docs.justcat.it/reference/data-sources/providers/overview/)). `Technology` is only a label: CAT Studio shows its icon and its connection form, and the other tools ignore it ([technologies](https://docs.justcat.it/reference/data-sources/technologies/)).
 
 ## What you need
 

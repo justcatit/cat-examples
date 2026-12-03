@@ -12,7 +12,7 @@ A complete small project that tests Azure SQL Database: a connectivity test and 
 - **Where it runs:** Windows, Linux and macOS alike.
 - **How you sign in:** a Microsoft Entra ID service principal, which suits an unattended run. Other ways, on the [SqlServer@2](https://docs.justcat.it/reference/data-sources/providers/sqlserver-2/) page: your own account with multi-factor authentication (`Authentication=Active Directory Interactive`, for a run you sit at) and SQL logins.
 
-**How it differs from [MS SQL Server](../sql-server/):** The server is an Azure SQL logical server and the default way in is a service principal instead of a SQL login.
+**How it differs from [MS SQL Server](../sql-server/):** The server is an Azure SQL logical server and this project signs in with a service principal instead of a SQL login.
 
 Every value you must supply is an environment variable, so no host name and no secret is written in the project file:
 
@@ -55,11 +55,11 @@ What `run` prints depends on your system, so no totals are shown here: we did no
 
 [`azure-sql-database.cat.yaml`](azure-sql-database.cat.yaml) has one data source and two tests.
 
-- **The data source** says how CAT connects. `Provider: SqlServer@2` names the component CAT connects with; the number after the `@` is its version, and a newer version replaces an older one ([providers](https://docs.justcat.it/reference/data-sources/providers/overview/)). `Technology: AzureSqlDatabase` is only a label: CAT Studio shows its icon and its connection form, and the other tools ignore it ([technologies](https://docs.justcat.it/reference/data-sources/technologies/)). `Connection string` is what the provider passes to its driver, with every value taken from the variables above through `%NAME%` ([environment variables](https://docs.justcat.it/reference/project-file/environment-variables/)).
+- **The data source** says how CAT connects. `Provider: SqlServer@2` names the component CAT connects with; the number after the `@` is its version ([why providers have versions](https://docs.justcat.it/reference/data-sources/providers/introduction/#versions), [all providers](https://docs.justcat.it/reference/data-sources/providers/overview/)). `Technology: AzureSqlDatabase` is only a label: CAT Studio shows its icon and its connection form, and the other tools ignore it ([technologies](https://docs.justcat.it/reference/data-sources/technologies/)). `Connection string` is what the provider passes to its driver, with every value taken from the variables above through `%NAME%` ([environment variables](https://docs.justcat.it/reference/project-file/environment-variables/)).
 - **The connection answers** is the connectivity test: `SELECT 'cat' AS answer` asks for no table of yours, so it passes as soon as the connection works. `Expectation: set is not empty` means that the test passes when the query returns at least one row ([set is not empty](https://docs.justcat.it/reference/tests/expectations/set-is-not-empty/)).
 - **No table is without a primary key** checks that no table of the database is without a primary key, with `Expectation: set is empty` ([set is empty](https://docs.justcat.it/reference/tests/expectations/set-is-empty/)): the query returns the rows that break the rule, and the test passes when there are none. It reads the platform's own catalog, so it needs none of your tables.
 
-Every test has a `Suite`, which groups tests, and a `Description` that says what is wrong when the test fails. The `Description` is printed with the failure, so it is written for the person who will read it then ([test properties](https://docs.justcat.it/reference/tests/properties/)). The queries are SQLin the dialect of Azure SQL Database.
+Every test has a `Suite`, which groups tests, and a `Description` that says what is wrong when the test fails. The `Description` is printed with the failure, so it is written for the person who will read it then ([test properties](https://docs.justcat.it/reference/tests/properties/)). The queries are SQL in the dialect of Azure SQL Database.
 
 ## Make it yours
 
