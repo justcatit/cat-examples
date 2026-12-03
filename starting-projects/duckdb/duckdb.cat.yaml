@@ -1,0 +1,47 @@
+# A starting project for DuckDB.
+# Copy this folder, point the connection string at your own database file and replace the last three tests.
+# Run it from this folder: a relative DataSource is resolved against the folder CAT is started from, not against this file.
+
+Data sources:
+# A DuckDB database file, opened read-only: nothing a test does can change it, and a mistyped path
+# fails instead of creating an empty database. Besides tables, the file holds views over a Parquet
+# and a JSON file that sit next to it, so the same data source tests those formats too.
+- Name: Shop
+  Provider: DuckDB@1
+  Technology: DuckDB
+  Connection string: DataSource=shop.duckdb;access_mode=READ_ONLY
+
+Tests:
+# The connectivity test: it asks for no table, so it passes as soon as CAT runs. A `Description` says what is wrong when the test fails; it is printed with the failure.
+- Suite: Connectivity
+  Name: CAT answers
+  Description: The query returned nothing, although it asks for no table. Something is wrong with CAT or with the data source.
+  Data source: Shop
+  Query: SELECT 'cat' AS answer
+  Expectation: set is not empty
+
+# A table in the database file.
+- Suite: Database
+  Name: The customers table has rows
+  Description: The customers table is empty. The load that fills the database did not bring any customer.
+  Data source: Shop
+  Query: SELECT * FROM customers LIMIT 1
+  Expectation: set is not empty
+
+# A view over a Parquet file: the file has the products the shop sells.
+- Suite: Parquet
+  Name: The Parquet file holds 20 products
+  Description: The number of products in the Parquet file is not the number the shop sells. The export was cut short or ran twice.
+  Data source: Shop
+  Query: SELECT * FROM products
+  Expectation: set row count
+  Expected row count: 20
+
+# A view over a JSON file: the file has the orders.
+- Suite: JSON
+  Name: The JSON file holds 200 orders
+  Description: The number of orders in the JSON file is not the number the export reported.
+  Data source: Shop
+  Query: SELECT * FROM orders
+  Expectation: set row count
+  Expected row count: 200

@@ -1,0 +1,30 @@
+# A starting project for YAML files.
+# Copy this folder, point the connection string at your own file and replace the last two tests.
+
+Data sources:
+# The connection string is the path to the YAML file, relative to this project file.
+- Name: Categories
+  Provider: Yaml@1
+  Technology: Yaml
+  Connection string: ./categories.yaml
+
+Tests:
+# The first test reads the file: it passes when the file can be opened and holds a Categories list.
+# The query of a YAML data source is a path to a list in the file, with slashes, starting at the
+# root. Every item of the list is a row; its keys are the columns. A `Description` says what is
+# wrong when the test fails; it is printed with the failure.
+- Suite: Categories
+  Name: The categories file has categories
+  Description: The Categories list in the file is empty. Nothing can be filed under a category.
+  Data source: Categories
+  Query: /Categories
+  Expectation: set is not empty
+
+# A second one: the file holds the six categories the shop has.
+- Suite: Categories
+  Name: The categories file holds six categories
+  Description: The number of categories in the file is not the number the shop has. A category was added or dropped without the file being updated.
+  Data source: Categories
+  Query: /Categories
+  Expectation: set row count
+  Expected row count: 6

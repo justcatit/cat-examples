@@ -1,0 +1,57 @@
+# A starting project with several technologies in one project.
+# Copy this folder and replace the data sources and tests with your own.
+#
+# A project may hold any number of data sources, each with its own provider, and one test may
+# read from several of them. Here: CSV files and an Excel workbook, which both run after a clone.
+
+Data sources:
+# The warehouse tables, as CSV files. Each file becomes a table named after the data source and
+# the file: "Warehouse"."dim_customer". The path is relative to this project file.
+- Name: Warehouse
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/warehouse/*.csv
+
+# The design of the warehouse, as a workbook. Each sheet becomes a table named after the data
+# source and the sheet: "Design"."Tables", "Design"."Columns".
+- Name: Design
+  Provider: Excel@2
+  Technology: Excel
+  Connection string: ../../data/reference/design.xlsx
+  Normalize column names: true
+
+# Where a database would go. Uncomment it, set the variables the README lists and the tests can
+# use "Database" like any other data source: a test that names it as its `Data source` runs on it.
+# - Name: Database
+#   Provider: SqlServer@2
+#   Technology: SqlServer
+#   Connection string: >
+#     Server=%CAT_EXAMPLE_SQLSERVER_SERVER%;
+#     Database=%CAT_EXAMPLE_SQLSERVER_DATABASE%;
+#     User Id=%CAT_EXAMPLE_SQLSERVER_USER%;
+#     Password=%CAT_EXAMPLE_SQLSERVER_PASSWORD%;
+#     TrustServerCertificate=true;
+
+Tests:
+# The connectivity test: it asks for no table, so it passes as soon as CAT runs. A `Description` says what is wrong when the test fails; it is printed with the failure.
+- Suite: Connectivity
+  Name: CAT answers
+  Description: The query returned nothing, although it asks for no table. Something is wrong with CAT or with the data source.
+  Data source: Warehouse
+  Query: SELECT 'cat' AS answer
+  Expectation: set is not empty
+
+# One test across both technologies. The query names the workbook and, through information_schema,
+# the CSV files: a table of the design with no file in the warehouse folder is returned.
+# CAT loads every Csv@2 and Excel@2 data source whose name a query uses, so one query can join them.
+- Suite: Structure
+  Name: Every table of the design has a file
+  Description: The design lists a table for which the warehouse folder has no CSV file. The load did not deliver it, or the design is ahead of the warehouse.
+  Data source: Warehouse
+  Query: |
+    SELECT d.table_name
+    FROM "Design"."Tables" AS d
+    LEFT JOIN information_schema.tables AS t
+      ON t.table_schema = 'Warehouse' AND t.table_name = d.table_name
+    WHERE t.table_name IS NULL
+  Expectation: set is empty

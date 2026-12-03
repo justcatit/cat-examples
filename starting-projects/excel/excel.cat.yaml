@@ -1,0 +1,39 @@
+# A starting project for Excel workbooks.
+# Copy this folder, point the connection string at your own workbook and replace the last two tests.
+
+Data sources:
+# The connection string is the path to one .xlsx file, relative to this project file. Every sheet
+# becomes a table named after the data source and the sheet: "Design"."Tables", "Design"."Columns".
+- Name: Design
+  Provider: Excel@2
+  Technology: Excel
+  Connection string: ../../data/reference/design.xlsx
+  # The headers of this workbook have spaces ("Table name"). Normalizing turns them into names a
+  # query can use without quotes: table_name.
+  Normalize column names: true
+
+Tests:
+# The connectivity test: it asks for no table, so it passes as soon as CAT runs. A `Description` says what is wrong when the test fails; it is printed with the failure.
+- Suite: Connectivity
+  Name: CAT answers
+  Description: The query returned nothing, although it asks for no table. Something is wrong with CAT or with the data source.
+  Data source: Design
+  Query: SELECT 'cat' AS answer
+  Expectation: set is not empty
+
+# A realistic first test: the sheet is not empty.
+- Suite: Design
+  Name: The Tables sheet has rows
+  Description: The Tables sheet has no rows. The workbook was saved without its content, or the sheet was emptied.
+  Data source: Design
+  Query: SELECT * FROM "Design"."Tables" LIMIT 1
+  Expectation: set is not empty
+
+# A second one: the sheet lists the number of tables the design has.
+- Suite: Design
+  Name: The Tables sheet lists three tables
+  Description: The number of rows of the Tables sheet is not the number of tables the design has. A table was added or removed without the workbook being updated.
+  Data source: Design
+  Query: SELECT table_name FROM "Design"."Tables"
+  Expectation: set row count
+  Expected row count: 3
