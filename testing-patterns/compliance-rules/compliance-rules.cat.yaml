@@ -1,0 +1,111 @@
+# The pattern: a rule with a legal deadline is a data rule like any other. Write it as the
+# query that finds the rows breaking it, and expect that nothing comes back.
+#
+#   Query:        SELECT the rows that break the rule
+#   Expectation:  set is empty
+#
+# One thing is different: the rows that break the rule are often the personal data the rule
+# protects. A failure message prints the rows it found, so the message must not become a
+# new copy of that data. Two ways to keep it out:
+# - the query returns only keys, as in "No erased customer is left in any file";
+# - "Maximum errors logged: 0", as in "E-mail addresses in the analytics export are masked":
+#   the message then says that rules were broken, and holds no row at all.
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv
+
+- Name: Warehouse
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/warehouse/*.csv
+
+# The erasure requests, the customers as sent to an analytics agency, and the retention periods.
+- Name: Compliance
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/compliance/*.csv
+
+Queries:
+# Feeds the retention template below: one row per table with a retention period.
+- Name: Retention periods
+  Data source: Compliance
+  Query: |
+    SELECT data_source AS DATA_SOURCE, table_name AS TABLE_NAME,
+           date_column AS DATE_COLUMN, keep_years AS KEEP_YEARS
+    FROM "Compliance"."retention"
+    ORDER BY data_source, table_name
+
+Tests:
+#-------------------------------------------  Erasure  -------------------------------------------#
+- Suite: Personal data
+  Test case: Erasure
+  Name: No erased customer is left in any file
+  Description: A customer whose erasure request is marked as done is still in a file that holds personal data. The request was closed without the data being removed everywhere.
+  Data source: Compliance
+  # Only the name of the file and the customer id: the message names where to look, and
+  # holds no name and no e-mail address.
+  Query: |
+    SELECT 'customers.csv' AS file, c.customer_id
+    FROM "Shop"."customers" AS c
+    JOIN "Compliance"."erasure_requests" AS r ON r.customer_id = c.customer_id
+    UNION ALL
+    SELECT 'dim_customer.csv', d.customer_id
+    FROM "Warehouse"."dim_customer" AS d
+    JOIN "Compliance"."erasure_requests" AS r ON r.customer_id = d.customer_id
+    UNION ALL
+    SELECT 'analytics_export.csv', a.customer_id
+    FROM "Compliance"."analytics_export" AS a
+    JOIN "Compliance"."erasure_requests" AS r ON r.customer_id = a.customer_id
+    ORDER BY 2, 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: compliance, owner-legal, priority-high
+
+- Suite: Personal data
+  Test case: Erasure
+  Name: Every erasure request was completed within a month
+  Description: An erasure request took longer than a month, or is not completed. The law gives one month.
+  Data source: Compliance
+  Query: |
+    SELECT request_id, requested_on, completed_on
+    FROM "Compliance"."erasure_requests"
+    WHERE completed_on IS NULL OR completed_on > requested_on + INTERVAL 1 MONTH
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: compliance, owner-legal
+
+#-------------------------------------------  Masking  -------------------------------------------#
+- Suite: Personal data
+  Test case: Masking
+  Name: E-mail addresses in the analytics export are masked
+  Description: The file sent to the analytics agency holds an e-mail address that is not masked. Only the first letter and the domain may leave the shop, as in a***@example.com.
+  Data source: Compliance
+  Query: |
+    SELECT customer_id, email
+    FROM "Compliance"."analytics_export"
+    WHERE email IS NOT NULL AND email NOT LIKE '_***@%'
+  Expectation: set is empty
+  # The offending rows hold the addresses themselves. No row goes to the message or the log;
+  # the count says how many there are.
+  Maximum errors logged: 0
+  Log number of errors: true
+  Tags: compliance, owner-legal, priority-high
+
+#------------------------------------------  Retention  ------------------------------------------#
+# A template: one test per row of retention.csv. The table, its date column and the number of
+# years come from the file, so a new retention rule is a new row there, not a new test here.
+- Suite: Retention
+  Name: "%TABLE_NAME% keeps nothing older than %KEEP_YEARS% years"
+  Description: The table %TABLE_NAME% holds rows older than its retention period of %KEEP_YEARS% years. They should have been deleted.
+  Data source: "%DATA_SOURCE%"
+  Query: |
+    SELECT count(*) AS rows_too_old, min("%DATE_COLUMN%") AS oldest
+    FROM "%DATA_SOURCE%"."%TABLE_NAME%"
+    WHERE "%DATE_COLUMN%" < current_date - INTERVAL %KEEP_YEARS% YEAR
+    HAVING count(*) > 0
+  Expectation: set is empty
+  Metadata: Retention periods
+  Tags: compliance, owner-legal
