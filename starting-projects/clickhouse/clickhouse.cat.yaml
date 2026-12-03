@@ -1,0 +1,34 @@
+# A starting project for ClickHouse.
+# Copy this folder, set the environment variables the README lists, and replace the last test with a test on your own tables.
+
+Data sources:
+# The connection string takes every value from an environment variable, so no host name or secret is written in this file.
+# CAT replaces %NAME% with the value of the variable NAME.
+- Name: Database
+  Provider: ClickHouse@1
+  Technology: ClickHouse
+  Connection string: >
+    Host=%CAT_EXAMPLE_CLICKHOUSE_HOST%;
+    Protocol=%CAT_EXAMPLE_CLICKHOUSE_PROTOCOL%;
+    Port=%CAT_EXAMPLE_CLICKHOUSE_PORT%;
+    Database=%CAT_EXAMPLE_CLICKHOUSE_DATABASE%;
+    Username=%CAT_EXAMPLE_CLICKHOUSE_USER%;
+    Password=%CAT_EXAMPLE_CLICKHOUSE_PASSWORD%;
+
+Tests:
+# The connectivity test: it asks for no table, so it passes as soon as the connection works. A `Description` says what is wrong when the test fails; it is printed with the failure.
+- Suite: Connectivity
+  Name: The connection answers
+  Description: The query returned nothing, although it asks for no table. The connection opens, but ClickHouse did not answer a query.
+  Data source: Database
+  Query: SELECT 'cat' AS answer
+  Expectation: set is not empty
+
+# A realistic first test, written against the platform's own catalog, so that it works on any database without your tables.
+# Replace it with a test on one of your own tables.
+- Suite: Structure
+  Name: The database has at least one table
+  Description: The database holds no table. The load has not run, or the connection points at the wrong database.
+  Data source: Database
+  Query: SELECT name FROM system.tables WHERE database = currentDatabase()
+  Expectation: set is not empty
