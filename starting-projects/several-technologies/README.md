@@ -2,6 +2,8 @@
 
 A complete small project with two kinds of data source, CSV files and an Excel workbook, and one test that reads both. Copy the folder and make it yours.
 
+Installing CAT and signing in are in the [README of the repository](../../README.md#run-an-example).
+
 **Runs after a clone:** yes.
 
 **Run by us against a real system:** yes, the project is run as written; the files are the [`data`](../../data/) folder of this repository.

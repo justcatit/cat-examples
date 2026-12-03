@@ -1,5 +1,5 @@
 # A starting project for YAML files.
-# Copy this folder, point the connection string at your own file and replace the last two tests.
+# Copy this folder, point the connection string at your own file and replace the two tests.
 
 Data sources:
 # The connection string is the path to the YAML file, relative to this project file.

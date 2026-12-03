@@ -2,6 +2,8 @@
 
 A complete small project that tests Amazon Aurora PostgreSQL: a connectivity test and one realistic test, written for the platform's own catalog. Copy the folder and make it yours.
 
+Installing CAT and signing in are in the [README of the repository](../../README.md#run-an-example).
+
 **Runs after a clone:** no, it connects to your own Amazon Aurora PostgreSQL. Set the variables of the table below first.
 
 **Run by us against a real system:** no, only opened: `catcli show -p amazon-aurora-postgresql.cat.yaml --tests` exits 0 with no variable set. The same provider ran a project of this shape against [PostgreSQL](../postgresql/).
@@ -12,7 +14,7 @@ A complete small project that tests Amazon Aurora PostgreSQL: a connectivity tes
 - **Where it runs:** Windows and Linux alike.
 - **How you sign in:** a user name and a password. The [Postgres@1](https://docs.justcat.it/reference/data-sources/providers/postgres-1/) page lists no other way in.
 
-**How it differs from [PostgreSQL](../postgresql/):** A hosted database insists on an encrypted connection, so the string has `SSL Mode=Require`.
+**How it differs from [PostgreSQL](../postgresql/):** The string asks for an encrypted connection, which a hosted database may require: `SSL Mode=Require`.
 
 Every value you must supply is an environment variable, so no host name and no secret is written in the project file:
 
@@ -30,7 +32,7 @@ export CAT_EXAMPLE_AURORA_POSTGRES_HOST=...
 $Env:CAT_EXAMPLE_AURORA_POSTGRES_HOST = '...'
 ```
 
-The same for the other variables. [Use environment variables](https://docs.justcat.it/how-to-guides/organize-and-run-tests/use-environment-variables/) shows how to keep them for good, and [Work with secrets](https://docs.justcat.it/how-to-guides/organize-and-run-tests/work-with-secrets/) how to keep a password out of your shell history. A variable that is not set is not replaced: the text `%NAME%` stays in the connection string and the connection fails.
+The same for the other variables. [Use environment variables](https://docs.justcat.it/how-to-guides/organize-and-run-tests/use-environment-variables/) shows how to keep them for good, and where a secret belongs, since a line typed in a shell stays in its history; [Work with secrets](https://docs.justcat.it/how-to-guides/organize-and-run-tests/work-with-secrets/) shows the ways to connect with no secret in a variable at all. A variable that is not set is not replaced: the text `%NAME%` stays in the connection string and the connection fails.
 
 ```
 cd starting-projects/amazon-aurora-postgresql

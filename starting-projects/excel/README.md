@@ -2,6 +2,8 @@
 
 A complete small project that tests an Excel workbook, here the design of the shop's warehouse. Copy the folder and make it yours.
 
+Installing CAT and signing in are in the [README of the repository](../../README.md#run-an-example).
+
 **Runs after a clone:** yes.
 
 **Run by us against a real system:** yes, the project is run as written; a workbook is a file, not a system.

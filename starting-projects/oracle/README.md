@@ -2,6 +2,8 @@
 
 A complete small project that tests ORACLE: a connectivity test and one realistic test, written for the platform's own catalog. Copy the folder and make it yours.
 
+Installing CAT and signing in are in the [README of the repository](../../README.md#run-an-example).
+
 **Runs after a clone:** no, it connects to your own ORACLE. Set the variables of the table below first.
 
 **Run by us against a real system:** no, only opened: `catcli show -p oracle.cat.yaml --tests` exits 0 with no variable set.
@@ -27,7 +29,7 @@ export CAT_EXAMPLE_ORACLE_DATA_SOURCE=...
 $Env:CAT_EXAMPLE_ORACLE_DATA_SOURCE = '...'
 ```
 
-The same for the other variables. [Use environment variables](https://docs.justcat.it/how-to-guides/organize-and-run-tests/use-environment-variables/) shows how to keep them for good, and [Work with secrets](https://docs.justcat.it/how-to-guides/organize-and-run-tests/work-with-secrets/) how to keep a password out of your shell history. A variable that is not set is not replaced: the text `%NAME%` stays in the connection string and the connection fails.
+The same for the other variables. [Use environment variables](https://docs.justcat.it/how-to-guides/organize-and-run-tests/use-environment-variables/) shows how to keep them for good, and where a secret belongs, since a line typed in a shell stays in its history; [Work with secrets](https://docs.justcat.it/how-to-guides/organize-and-run-tests/work-with-secrets/) shows the ways to connect with no secret in a variable at all. A variable that is not set is not replaced: the text `%NAME%` stays in the connection string and the connection fails.
 
 ```
 cd starting-projects/oracle

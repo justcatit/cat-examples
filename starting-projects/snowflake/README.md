@@ -2,6 +2,8 @@
 
 A complete small project that tests Snowflake: a connectivity test and one realistic test, written for the platform's own catalog. Copy the folder and make it yours.
 
+Installing CAT and signing in are in the [README of the repository](../../README.md#run-an-example).
+
 **Runs after a clone:** no, it connects to your own Snowflake. Set the variables of the table below first.
 
 **Run by us against a real system:** no, only opened: `catcli show -p snowflake.cat.yaml --tests` exits 0 with no variable set.
@@ -10,7 +12,7 @@ A complete small project that tests Snowflake: a connectivity test and one reali
 
 - **Installed beyond CAT:** Nothing. The driver ships with CAT.
 - **Where it runs:** Windows. On Linux the provider has no extra dependencies and is expected to work, but the documentation says it has not been tested there.
-- **How you sign in:** a user name and a password. Other ways, on the [Snowflake@1](https://docs.justcat.it/reference/data-sources/providers/snowflake-1/) page: the other authenticators of the Snowflake connector for .NET, which the provider page links.
+- **How you sign in:** a user name and a password, as on the provider's page. Snowflake is switching accounts away from signing in with a password alone ([Snowflake's plan](https://docs.snowflake.com/en/user-guide/security-mfa-rollout)); on such an account use a key pair, `authenticator=snowflake_jwt;private_key_file=...;` in place of `password`. Not tried by us. Other ways, on the [Snowflake@1](https://docs.justcat.it/reference/data-sources/providers/snowflake-1/) page: the other authenticators of the Snowflake connector for .NET, which the provider page links.
 - The statements run on the user's default virtual warehouse and role. To name them, add `warehouse=` and `role=` to the string.
 
 Every value you must supply is an environment variable, so no host name and no secret is written in the project file:
@@ -30,7 +32,7 @@ export CAT_EXAMPLE_SNOWFLAKE_ACCOUNT=...
 $Env:CAT_EXAMPLE_SNOWFLAKE_ACCOUNT = '...'
 ```
 
-The same for the other variables. [Use environment variables](https://docs.justcat.it/how-to-guides/organize-and-run-tests/use-environment-variables/) shows how to keep them for good, and [Work with secrets](https://docs.justcat.it/how-to-guides/organize-and-run-tests/work-with-secrets/) how to keep a password out of your shell history. A variable that is not set is not replaced: the text `%NAME%` stays in the connection string and the connection fails.
+The same for the other variables. [Use environment variables](https://docs.justcat.it/how-to-guides/organize-and-run-tests/use-environment-variables/) shows how to keep them for good, and where a secret belongs, since a line typed in a shell stays in its history; [Work with secrets](https://docs.justcat.it/how-to-guides/organize-and-run-tests/work-with-secrets/) shows the ways to connect with no secret in a variable at all. A variable that is not set is not replaced: the text `%NAME%` stays in the connection string and the connection fails.
 
 ```
 cd starting-projects/snowflake

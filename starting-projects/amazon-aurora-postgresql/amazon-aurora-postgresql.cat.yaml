@@ -29,15 +29,18 @@ Tests:
   Name: No table is without a primary key
   Description: A table has no primary key. Nothing stops the same row from being in it twice, and every join to it can multiply rows.
   Data source: Database
+  # The system catalog, not information_schema: an account that may only read sees no
+  # constraints there, and every table would look as if it had no primary key.
   Query: |
-    SELECT t.table_schema, t.table_name
-    FROM information_schema.tables AS t
-    LEFT JOIN information_schema.table_constraints AS c
-      ON c.table_schema = t.table_schema
-     AND c.table_name = t.table_name
-     AND c.constraint_type = 'PRIMARY KEY'
-    WHERE t.table_type = 'BASE TABLE'
-      AND t.table_schema NOT IN ('pg_catalog', 'information_schema')
-      AND c.constraint_name IS NULL
-    ORDER BY t.table_schema, t.table_name
+    SELECT n.nspname AS table_schema, c.relname AS table_name
+    FROM pg_catalog.pg_class AS c
+    JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'p')
+      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+      AND n.nspname NOT LIKE 'pg_toast%'
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint AS k
+        WHERE k.conrelid = c.oid AND k.contype = 'p'
+      )
+    ORDER BY 1, 2
   Expectation: set is empty

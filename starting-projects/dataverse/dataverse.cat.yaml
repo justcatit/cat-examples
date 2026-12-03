@@ -14,7 +14,7 @@ Data sources:
     Password=%CAT_EXAMPLE_DATAVERSE_CLIENT_SECRET%;
 
 Tests:
-# The connectivity test: it asks for no table, so it passes as soon as the connection works. A `Description` says what is wrong when the test fails; it is printed with the failure.
+# The connectivity test: it reads a table every environment has, so it passes as soon as the connection works. A `Description` says what is wrong when the test fails; it is printed with the failure.
 - Suite: Connectivity
   Name: The environment answers
   Description: The environment returned no user. The endpoint is reachable, but the environment holds no system user, which no working environment lacks.

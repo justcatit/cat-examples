@@ -2,6 +2,8 @@
 
 A complete small project that tests a YAML file: it reads a list out of the file and expects what the list should hold. Copy the folder and make it yours.
 
+Installing CAT and signing in are in the [README of the repository](../../README.md#run-an-example).
+
 **Runs after a clone:** yes.
 
 **Run by us against a real system:** yes, the project is run as written; a YAML file is a file, not a system.

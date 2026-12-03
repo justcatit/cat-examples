@@ -32,5 +32,5 @@ Tests:
     SELECT TOP 1 TableName
     FROM DBC.TablesV
     WHERE DatabaseName = DATABASE
-      AND TableKind = 'T'
+      AND TableKind IN ('T', 'O')
   Expectation: set is not empty
