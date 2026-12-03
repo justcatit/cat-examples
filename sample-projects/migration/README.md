@@ -224,8 +224,8 @@ key `CAT_LICENSE_KEY`; see
 | Part | How |
 |---|---|
 | The twin | Run with CAT CLI 3.3.0 from a fresh clone: the 35 tests above, and every command of the table "Run it after every wave" |
-| `setup/sqlserver/` | Run on SQL Server 2025, before the name of customer 4 was given its accents: the database is created and loaded with the nine tables, about 1,250 rows in all. The load script now writes that name as `N'Clára Horák'`; not run again |
-| The real project | Not run since its queries changed (upper-case `INFORMATION_SCHEMA` columns, the `+ 1` on the Databricks positions): there is no SQL Server and no Databricks here. Before, the plan test of the real file failed on `staging_import_2019` against the SQL Server database, as in the twin, and a copy of the file with a second SQL Server database standing in for Databricks gave the twin's numbers |
+| `setup/sqlserver/` | Run on SQL Server 2025: the database is created and loaded with the nine tables, about 1,250 rows in all, customer 4 with her accents (`Clára Horák`) |
+| The real project | The old-warehouse side was run on that database: the test `Every table of the old warehouse is in the plan` of the real file failed on `staging_import_2019`, as in the twin. For that run `OLD_WAREHOUSE_CONNECTION` and `RESULTS_CONNECTION` were set and the Databricks variables were not; a run does not start while `RESULTS_CONNECTION` is unset, even with `-n`. The tests that read both systems were not run in their present form: there is no Databricks here. An earlier form of them ran with a second SQL Server database standing in for Databricks, and gave the results of the twin. |
 | `setup/databricks/`, the Databricks queries | Not run: written from the Databricks SQL documentation; there is no Databricks here |
 | `run-after-wave.sh` | Run by hand with the twin as its project: `run-after-wave.sh 2` ran 17 tests. Not run from cron. |
 
