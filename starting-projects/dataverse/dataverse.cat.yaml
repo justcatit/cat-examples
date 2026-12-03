@@ -1,0 +1,32 @@
+# A starting project for Dataverse.
+# Copy this folder, set the environment variables the README lists, and replace the last test with a test on your own tables.
+
+Data sources:
+# The connection string takes every value from an environment variable, so no host name or secret is written in this file.
+# CAT replaces %NAME% with the value of the variable NAME.
+- Name: Database
+  Provider: SqlServer@2
+  Technology: Dataverse
+  Connection string: >
+    Server=%CAT_EXAMPLE_DATAVERSE_SERVER%;
+    Authentication=Active Directory Service Principal;
+    User Id=%CAT_EXAMPLE_DATAVERSE_CLIENT_ID%;
+    Password=%CAT_EXAMPLE_DATAVERSE_CLIENT_SECRET%;
+
+Tests:
+# The connectivity test: it asks for no table, so it passes as soon as the connection works. A `Description` says what is wrong when the test fails; it is printed with the failure.
+- Suite: Connectivity
+  Name: The environment answers
+  Description: The environment returned no user. The endpoint is reachable, but the environment holds no system user, which no working environment lacks.
+  Data source: Database
+  Query: SELECT TOP 1 systemuserid FROM systemuser
+  Expectation: set is not empty
+
+# A realistic first test: every environment has the standard table `account`, so it works without tables of your own.
+# Replace it with a test on one of your own tables.
+- Suite: Structure
+  Name: Every active account has an owner
+  Description: An active account has no owner. Nobody is responsible for the customer, and the owner-based views of the CRM do not show it.
+  Data source: Database
+  Query: SELECT TOP 50 accountid, name FROM account WHERE statecode = 0 AND ownerid IS NULL
+  Expectation: set is empty

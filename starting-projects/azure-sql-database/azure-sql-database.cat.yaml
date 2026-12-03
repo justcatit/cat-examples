@@ -1,0 +1,41 @@
+# A starting project for Azure SQL Database.
+# Copy this folder, set the environment variables the README lists, and replace the last test with a test on your own tables.
+
+Data sources:
+# The connection string takes every value from an environment variable, so no host name or secret is written in this file.
+# CAT replaces %NAME% with the value of the variable NAME.
+- Name: Database
+  Provider: SqlServer@2
+  Technology: AzureSqlDatabase
+  Connection string: >
+    Server=%CAT_EXAMPLE_AZURE_SQL_DATABASE_SERVER%;
+    Authentication=Active Directory Service Principal;
+    Database=%CAT_EXAMPLE_AZURE_SQL_DATABASE_DATABASE%;
+    User Id=%CAT_EXAMPLE_AZURE_SQL_DATABASE_CLIENT_ID%;
+    Password=%CAT_EXAMPLE_AZURE_SQL_DATABASE_CLIENT_SECRET%;
+
+Tests:
+# The connectivity test: it asks for no table, so it passes as soon as the connection works. A `Description` says what is wrong when the test fails; it is printed with the failure.
+- Suite: Connectivity
+  Name: The connection answers
+  Description: The query returned nothing, although it asks for no table. The connection opens, but Azure SQL Database did not answer a query.
+  Data source: Database
+  Query: SELECT 'cat' AS answer
+  Expectation: set is not empty
+
+# A realistic first test, written against the platform's own catalog, so that it works on any database without your tables.
+# Replace it with a test on one of your own tables.
+- Suite: Structure
+  Name: No table is without a primary key
+  Description: A table has no primary key. Nothing stops the same row from being in it twice, and every join to it can multiply rows.
+  Data source: Database
+  Query: |
+    SELECT s.name AS schema_name, t.name AS table_name
+    FROM sys.tables AS t
+    JOIN sys.schemas AS s ON s.schema_id = t.schema_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM sys.indexes AS i
+      WHERE i.object_id = t.object_id AND i.is_primary_key = 1
+    )
+    ORDER BY s.name, t.name
+  Expectation: set is empty

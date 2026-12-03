@@ -1,0 +1,37 @@
+# A starting project for MS Fabric Warehouse.
+# Copy this folder, set the environment variables the README lists, and replace the last test with a test on your own tables.
+
+Data sources:
+# The connection string takes every value from an environment variable, so no host name or secret is written in this file.
+# CAT replaces %NAME% with the value of the variable NAME.
+- Name: Database
+  Provider: SqlServer@2
+  Technology: MsFabricWarehouse
+  Connection string: >
+    Server=%CAT_EXAMPLE_FABRIC_WAREHOUSE_SERVER%;
+    Database=%CAT_EXAMPLE_FABRIC_WAREHOUSE_DATABASE%;
+    Authentication=Active Directory Service Principal;
+    User Id=%CAT_EXAMPLE_FABRIC_WAREHOUSE_CLIENT_ID%;
+    Password=%CAT_EXAMPLE_FABRIC_WAREHOUSE_CLIENT_SECRET%;
+    Encrypt=True;
+
+Tests:
+# The connectivity test: it asks for no table, so it passes as soon as the connection works. A `Description` says what is wrong when the test fails; it is printed with the failure.
+- Suite: Connectivity
+  Name: The connection answers
+  Description: The query returned nothing, although it asks for no table. The connection opens, but MS Fabric Warehouse did not answer a query.
+  Data source: Database
+  Query: SELECT 'cat' AS answer
+  Expectation: set is not empty
+
+# A realistic first test, written against the platform's own catalog, so that it works on any database without your tables.
+# Replace it with a test on one of your own tables.
+- Suite: Structure
+  Name: The database has at least one table
+  Description: The database holds no table. The load has not run, or the connection points at the wrong database.
+  Data source: Database
+  Query: |
+    SELECT TOP 1 TABLE_SCHEMA, TABLE_NAME
+    FROM INFORMATION_SCHEMA.TABLES
+    WHERE TABLE_TYPE = 'BASE TABLE'
+  Expectation: set is not empty
