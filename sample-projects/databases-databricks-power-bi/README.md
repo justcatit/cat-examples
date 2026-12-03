@@ -226,7 +226,7 @@ and [Integrations](https://docs.justcat.it/reference/integrations/).
 | The real project against PostgreSQL and MariaDB | Run as a copy of the file in which a second PostgreSQL database stood in for Databricks (`date_format` written as `to_char`, the catalog name left out) and a MariaDB table for Oracle, without the three model tests: 36 tests, 20 passed, 16 failed, the same sixteen that fail in the twin; the results table was created and filled |
 | `setup/oracle/` | Not run: there is no Oracle here. The `INSERT` statements load into MariaDB unchanged. |
 | `setup/databricks/`, the Databricks queries | Not run: written from the Databricks SQL documentation. The queries are the ones of the copy above, which ran on PostgreSQL. |
-| Every DAX statement | Not run: written for the model of `data/power-bi/`, its measure `Revenue` (the order totals without the cancelled orders) and the column `'Date'[Month]` (text, `yyyy-MM`) |
+| The DAX statements | The statement that returns revenue per month was run against a published copy of the model of `data/power-bi/`, outside CAT; `EVALUATE ROW("Revenue", [Revenue])` was not run. None was run through CAT with a service principal. |
 | `pipeline/cat-tests.yml` | Not run |
 
 ## Read more
