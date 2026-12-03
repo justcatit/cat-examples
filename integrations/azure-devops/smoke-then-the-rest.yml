@@ -1,0 +1,42 @@
+# Runs the tests tagged smoke first, and the rest only when every smoke test passed.
+# A step that exits with a non-zero code fails the job and skips the steps after it, so the
+# second step needs no condition. -i runs only the tests with the tag, -e all the others,
+# -n skips the outputs the project file asks for: this pipeline publishes no report.
+
+trigger: none
+
+variables:
+- group: cat-examples   # CAT_VERSION, and CAT_LICENSE_KEY as a secret
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+- checkout: self
+
+- script: |
+    set -e
+    curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz"
+    curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+    sha256sum -c "cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+    mkdir -p "$HOME/.local/opt/catcli" "$HOME/.local/bin"
+    tar -xzf "cat-cli-${CAT_VERSION}-linux-x64.tar.gz" -C "$HOME/.local/opt/catcli"
+    ln -sfn "$HOME/.local/opt/catcli/catcli" "$HOME/.local/bin/catcli"
+    export PATH="$HOME/.local/bin:$PATH"
+    catcli --version
+    # the next steps find catcli on the PATH
+    echo "##vso[task.prependpath]$HOME/.local/bin"
+  displayName: Install CAT CLI
+  workingDirectory: $(Agent.TempDirectory)
+  env:
+    CAT_VERSION: $(CAT_VERSION)
+
+- script: catcli run -p integrations/azure-devops/pipeline-tests.cat.yaml -i smoke -n -l Error
+  displayName: Smoke tests
+  env:
+    CAT_LICENSE_KEY: $(CAT_LICENSE_KEY)
+
+- script: catcli run -p integrations/azure-devops/pipeline-tests.cat.yaml -e smoke -n -l Error
+  displayName: The rest of the tests
+  env:
+    CAT_LICENSE_KEY: $(CAT_LICENSE_KEY)

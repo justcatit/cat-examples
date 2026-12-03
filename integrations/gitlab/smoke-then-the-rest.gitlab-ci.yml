@@ -1,0 +1,35 @@
+# Runs the tests tagged smoke first, and the rest only when every smoke test passed: the
+# jobs are in two stages, and a stage starts only when the one before it succeeded.
+# -i runs only the tests with the tag, -e all the others, -n skips the outputs the project
+# file asks for: this pipeline publishes no report.
+
+# CAT_VERSION and CAT_LICENSE_KEY are CI/CD variables of the project, the key masked.
+# CAT reads the key from CAT_LICENSE_KEY itself.
+default:
+  image: ubuntu:24.04   # a plain image: curl and ICU, which CAT CLI needs, are installed below
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq curl ca-certificates libicu-dev
+    - |
+      set -e
+      cd /tmp
+      curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz"
+      curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+      sha256sum -c "cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+      mkdir -p "$HOME/.local/opt/catcli" "$HOME/.local/bin"
+      tar -xzf "cat-cli-${CAT_VERSION}-linux-x64.tar.gz" -C "$HOME/.local/opt/catcli"
+      ln -sfn "$HOME/.local/opt/catcli/catcli" "$HOME/.local/bin/catcli"
+      export PATH="$HOME/.local/bin:$PATH"
+      catcli --version
+      cd "$CI_PROJECT_DIR"
+
+stages: [smoke, rest]
+
+smoke tests:
+  stage: smoke
+  script:
+    - catcli run -p integrations/gitlab/pipeline-tests.cat.yaml -i smoke -n -l Error
+
+the rest of the tests:
+  stage: rest
+  script:
+    - catcli run -p integrations/gitlab/pipeline-tests.cat.yaml -e smoke -n -l Error

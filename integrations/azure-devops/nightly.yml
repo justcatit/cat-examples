@@ -1,0 +1,43 @@
+# Runs the insurance sample project every night, also when nothing in the repository changed.
+
+# The schedule is in UTC. A schedule in the YAML file replaces any set in the pipeline's
+# settings in the web interface.
+trigger: none
+schedules:
+- cron: "0 2 * * *"
+  displayName: Every night at 2:00
+  branches:
+    include:
+    - main
+  always: true
+
+variables:
+- group: cat-examples   # CAT_VERSION, and CAT_LICENSE_KEY as a secret
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+- checkout: self
+
+- script: |
+    set -e
+    curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz"
+    curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+    sha256sum -c "cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+    mkdir -p "$HOME/.local/opt/catcli" "$HOME/.local/bin"
+    tar -xzf "cat-cli-${CAT_VERSION}-linux-x64.tar.gz" -C "$HOME/.local/opt/catcli"
+    ln -sfn "$HOME/.local/opt/catcli/catcli" "$HOME/.local/bin/catcli"
+    export PATH="$HOME/.local/bin:$PATH"
+    catcli --version
+    # the next steps find catcli on the PATH
+    echo "##vso[task.prependpath]$HOME/.local/bin"
+  displayName: Install CAT CLI
+  workingDirectory: $(Agent.TempDirectory)
+  env:
+    CAT_VERSION: $(CAT_VERSION)
+
+- script: catcli run -p sample-projects/insurance/tests/insurance.cat.yaml -l Error
+  displayName: Run the tests
+  env:
+    CAT_LICENSE_KEY: $(CAT_LICENSE_KEY)

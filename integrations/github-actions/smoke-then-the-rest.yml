@@ -1,0 +1,44 @@
+# Runs the tests tagged smoke first, and the rest only when every smoke test passed.
+# A step that exits with a non-zero code fails the job and skips the steps after it.
+# -i runs only the tests with the tag, -e all the others, -n skips the outputs the project
+# file asks for: this workflow publishes no report.
+name: CAT smoke tests, then the rest
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cat:
+    runs-on: ubuntu-latest
+    env:
+      CAT_VERSION: ${{ vars.CAT_VERSION }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install CAT CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -e
+          curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz"
+          curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+          sha256sum -c "cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+          mkdir -p "$HOME/.local/opt/catcli" "$HOME/.local/bin"
+          tar -xzf "cat-cli-${CAT_VERSION}-linux-x64.tar.gz" -C "$HOME/.local/opt/catcli"
+          ln -sfn "$HOME/.local/opt/catcli/catcli" "$HOME/.local/bin/catcli"
+          export PATH="$HOME/.local/bin:$PATH"
+          catcli --version
+          # the next steps find catcli on the PATH
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Smoke tests
+        env:
+          CAT_LICENSE_KEY: ${{ secrets.CAT_LICENSE_KEY }}
+        run: catcli run -p integrations/github-actions/pipeline-tests.cat.yaml -i smoke -n -l Error
+
+      - name: The rest of the tests
+        env:
+          CAT_LICENSE_KEY: ${{ secrets.CAT_LICENSE_KEY }}
+        run: catcli run -p integrations/github-actions/pipeline-tests.cat.yaml -e smoke -n -l Error

@@ -1,0 +1,47 @@
+# Runs the project, which writes a JUnit report (see Output in pipeline-tests.cat.yaml), and
+# shows it as a check on the run. A third-party action publishes the report; the permissions
+# below are what it needs. The publish step has if: always(), because a red step otherwise
+# skips what follows it.
+name: CAT tests with results
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+jobs:
+  cat:
+    runs-on: ubuntu-latest
+    env:
+      CAT_VERSION: ${{ vars.CAT_VERSION }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install CAT CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -e
+          curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz"
+          curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+          sha256sum -c "cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+          mkdir -p "$HOME/.local/opt/catcli" "$HOME/.local/bin"
+          tar -xzf "cat-cli-${CAT_VERSION}-linux-x64.tar.gz" -C "$HOME/.local/opt/catcli"
+          ln -sfn "$HOME/.local/opt/catcli/catcli" "$HOME/.local/bin/catcli"
+          export PATH="$HOME/.local/bin:$PATH"
+          catcli --version
+          # the next steps find catcli on the PATH
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Run the tests
+        env:
+          CAT_LICENSE_KEY: ${{ secrets.CAT_LICENSE_KEY }}
+        run: catcli run -p integrations/github-actions/pipeline-tests.cat.yaml -l Error
+
+      - name: Publish test results
+        if: always()
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        with:
+          files: integrations/github-actions/TestResults/*.xml

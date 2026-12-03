@@ -1,0 +1,44 @@
+# Runs the insurance sample project and goes red when a test does not pass: catcli run
+# exits with code 10 unless every test passed, and Azure DevOps fails a step that exits
+# with a code other than 0.
+
+# Started by hand. To start it when the pipeline that loads the data ends, add this block
+# above `variables` (Load warehouse is the name of that pipeline):
+#
+# resources:
+#   pipelines:
+#   - pipeline: load
+#     source: Load warehouse
+#     trigger: true
+trigger: none
+
+variables:
+- group: cat-examples   # CAT_VERSION, and CAT_LICENSE_KEY as a secret
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+- checkout: self
+
+- script: |
+    set -e
+    curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz"
+    curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+    sha256sum -c "cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+    mkdir -p "$HOME/.local/opt/catcli" "$HOME/.local/bin"
+    tar -xzf "cat-cli-${CAT_VERSION}-linux-x64.tar.gz" -C "$HOME/.local/opt/catcli"
+    ln -sfn "$HOME/.local/opt/catcli/catcli" "$HOME/.local/bin/catcli"
+    export PATH="$HOME/.local/bin:$PATH"
+    catcli --version
+    # the next steps find catcli on the PATH
+    echo "##vso[task.prependpath]$HOME/.local/bin"
+  displayName: Install CAT CLI
+  workingDirectory: $(Agent.TempDirectory)
+  env:
+    CAT_VERSION: $(CAT_VERSION)
+
+- script: catcli run -p sample-projects/insurance/tests/insurance.cat.yaml -l Error
+  displayName: Run the tests
+  env:
+    CAT_LICENSE_KEY: $(CAT_LICENSE_KEY)

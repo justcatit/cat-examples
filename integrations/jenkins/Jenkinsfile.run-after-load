@@ -1,0 +1,37 @@
+// Runs the insurance sample project and goes red when a test does not pass: catcli run
+// exits with code 10 unless every test passed, and Jenkins fails a sh step that exits with
+// a non-zero code. To start it when the load job ends, set "Build after other projects are
+// built" in the job's settings, or call build('Load warehouse') from the load job.
+pipeline {
+    agent any   // a Linux node with curl and ICU; add a label here to choose the node
+
+    environment {
+        CAT_VERSION = '3.3.0'   // pin it; bump it here to upgrade
+        // a "Secret text" credential holding the Enterprise license key; CAT reads CAT_LICENSE_KEY itself
+        CAT_LICENSE_KEY = credentials('cat-license-key')
+    }
+
+    stages {
+        stage('Install CAT CLI') {
+            steps {
+                sh '''
+                    set -e
+                    cd "$(mktemp -d)"
+                    curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz"
+                    curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+                    sha256sum -c "cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+                    mkdir -p "$HOME/.local/opt/catcli" "$HOME/.local/bin"
+                    tar -xzf "cat-cli-${CAT_VERSION}-linux-x64.tar.gz" -C "$HOME/.local/opt/catcli"
+                    ln -sfn "$HOME/.local/opt/catcli/catcli" "$HOME/.local/bin/catcli"
+                    export PATH="$HOME/.local/bin:$PATH"
+                    catcli --version
+                '''
+            }
+        }
+        stage('Run the tests') {
+            steps {
+                sh 'export PATH="$HOME/.local/bin:$PATH"; catcli run -p sample-projects/insurance/tests/insurance.cat.yaml -l Error'
+            }
+        }
+    }
+}

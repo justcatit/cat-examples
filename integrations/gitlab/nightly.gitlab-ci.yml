@@ -1,0 +1,32 @@
+# Runs the insurance sample project when a pipeline schedule starts it. GitLab keeps the
+# schedule itself, not the YAML file: create it in Build > Pipeline schedules, with the
+# interval "0 2 * * *" for every night at 2:00. The job runs only for a schedule, so a push
+# does not start it.
+
+# CAT_VERSION and CAT_LICENSE_KEY are CI/CD variables of the project, the key masked.
+# CAT reads the key from CAT_LICENSE_KEY itself.
+default:
+  image: ubuntu:24.04   # a plain image: curl and ICU, which CAT CLI needs, are installed below
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq curl ca-certificates libicu-dev
+    - |
+      set -e
+      cd /tmp
+      curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz"
+      curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+      sha256sum -c "cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+      mkdir -p "$HOME/.local/opt/catcli" "$HOME/.local/bin"
+      tar -xzf "cat-cli-${CAT_VERSION}-linux-x64.tar.gz" -C "$HOME/.local/opt/catcli"
+      ln -sfn "$HOME/.local/opt/catcli/catcli" "$HOME/.local/bin/catcli"
+      export PATH="$HOME/.local/bin:$PATH"
+      catcli --version
+      cd "$CI_PROJECT_DIR"
+
+stages: [test]
+
+cat:
+  stage: test
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  script:
+    - catcli run -p sample-projects/insurance/tests/insurance.cat.yaml -l Error

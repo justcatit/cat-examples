@@ -1,0 +1,31 @@
+# Runs the insurance sample project and goes red when a test does not pass: catcli run
+# exits with code 10 unless every test passed, and GitLab fails a job whose script exits
+# with a non-zero code. Put the file's content in .gitlab-ci.yml of your repository, or
+# include it from there; a pipeline that should start after the load is started by the load's
+# own job with a trigger (`trigger:` keyword) or by the pipeline API.
+
+# CAT_VERSION and CAT_LICENSE_KEY are CI/CD variables of the project, the key masked.
+# CAT reads the key from CAT_LICENSE_KEY itself.
+default:
+  image: ubuntu:24.04   # a plain image: curl and ICU, which CAT CLI needs, are installed below
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq curl ca-certificates libicu-dev
+    - |
+      set -e
+      cd /tmp
+      curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz"
+      curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+      sha256sum -c "cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+      mkdir -p "$HOME/.local/opt/catcli" "$HOME/.local/bin"
+      tar -xzf "cat-cli-${CAT_VERSION}-linux-x64.tar.gz" -C "$HOME/.local/opt/catcli"
+      ln -sfn "$HOME/.local/opt/catcli/catcli" "$HOME/.local/bin/catcli"
+      export PATH="$HOME/.local/bin:$PATH"
+      catcli --version
+      cd "$CI_PROJECT_DIR"
+
+stages: [test]
+
+cat:
+  stage: test
+  script:
+    - catcli run -p sample-projects/insurance/tests/insurance.cat.yaml -l Error
