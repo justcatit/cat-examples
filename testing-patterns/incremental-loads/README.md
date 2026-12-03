@@ -1,8 +1,9 @@
 # Testing pattern: incremental loads
 
-A load that takes only what changed goes wrong quietly. A late row is skipped, an update is
+A load that takes only what changed goes wrong quietly. A row is skipped, an update is
 missed, a delete never arrives, a rerun inserts twice, and the load's log says "succeeded"
-every night. A test that looks at the data on both sides sees it:
+every night. A test that looks at the data on both sides sees it (shortened here; the
+project file has the whole test):
 
 ```yaml
 - Suite: Incremental load
@@ -52,14 +53,14 @@ not pass prints its details; see [run](https://docs.justcat.it/reference/cat-cli
 |---|---|---|---|
 | Detect | Orders per day match the shop, last 14 days | Failed | 17 June has one order too many, 25 June one the shop does not have, 26 June one too few |
 | Detailed | Orders of the last 7 days equal the shop | Failed | Order 1179 is missing, 1180 still has its old status, 1201 was deleted in the shop |
-| Detailed | No order is loaded twice | Failed | Order 1064, loaded at 2:00 and again at 4:30 on 18 June |
-| Detailed | Every order reached the warehouse the night after it was placed | Passed | |
+| Detailed | No order is loaded twice | Failed | Order 1064 of 17 June, loaded the night after at 2:00 and again at 4:30 |
+| Detailed | No order was loaded later than the night after it was placed | Passed | |
 | In full | Every order the shop ever had is in the warehouse | Failed | Orders 1050 and 1179 |
 
 What each level is for:
 
 - **Detect**, counts and sums per day over the last two weeks. Cheap enough to run after
-  every load. It finds the late row (1179), the rerun (1064) and the delete (1201) as days
+  every load. It finds the skipped row (1179), the rerun (1064) and the delete (1201) as days
   that differ, but not the missed update: order 1180 changed its status, and a count and a
   sum do not change when a status does.
 - **Detailed**, the rows of the last seven days with a `Key`. The message names the orders,
@@ -123,6 +124,9 @@ test cases.
   [Contains](https://docs.justcat.it/reference/tests/expectations/contains/).
 - **"No order is loaded twice"** is a test on the warehouse alone, a query that returns the
   duplicates with `set is empty`. It is the test that names the rerun.
+- **"No order was loaded later than the night after it was placed"** also reads the
+  warehouse alone, so it sees an order that came late and not one that never came. Nothing
+  came late in this data; the test is here for the day something does.
 - **`Tags`** say when a test runs: `after-every-load` for the cheap ones, `weekly` for the
   full one. `-i` (include tags) runs only the tests with that tag:
   `catcli run -p incremental-loads.cat.yaml -i after-every-load`.

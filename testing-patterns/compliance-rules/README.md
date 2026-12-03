@@ -3,7 +3,7 @@
 A rule with a legal deadline is a data rule like any other: this person must be gone from
 every file, this column must be masked, nothing may be kept longer than the law allows. You
 write it as the query that returns the rows breaking it, and you expect that nothing comes
-back:
+back (shortened here; the project file has the whole test):
 
 ```yaml
 - Suite: Personal data
@@ -23,8 +23,8 @@ query returned, and here those rows are the personal data the rule protects. The
 must not become a new copy of it. The project shows the two ways to keep it out.
 
 **Runs after a clone:** yes. Three of the six tests fail, on purpose: the
-[data](../../data/) has three compliance flaws planted in it. One test depends on today's
-date, see below.
+[data](../../data/) has three compliance flaws planted in it. The three retention tests
+depend on today's date, see below.
 
 ```
 cd testing-patterns/compliance-rules
@@ -61,7 +61,8 @@ in January 2036.
 
 **A query that returns only keys.** "No erased customer is left in any file" returns the
 name of the file and the customer id, nothing else. The message says where to look and holds
-no name and no address:
+no name and no address. An id still points to a person; whether it may appear in a log is
+for you to decide, and the second way is there for when it may not:
 
 ```
 [Personal data].[Erasure].[No erased customer is left in any file] - details:
@@ -102,8 +103,9 @@ shop, the warehouse, and [`data/compliance`](../../data/compliance/) with the er
 requests, the customers as sent to an analytics agency, and the retention periods.
 
 - **One query across several files.** The erasure test joins the requests with three files
-  of customers. CAT loads CSV files into one in-memory DuckDB database, so a query may read
-  every data source it names.
+  of customers. CAT loads CSV files into one in-memory DuckDB database, so the query of a
+  test may read any file-based data source of the project, not only the one in its
+  `Data source` property.
 - **`Maximum errors logged`** sets how many offending rows the message shows; the default
   is one. `0` shows none. See
   [Failure message](https://docs.justcat.it/reference/tests/failure-message/).

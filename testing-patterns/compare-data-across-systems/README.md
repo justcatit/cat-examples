@@ -2,7 +2,8 @@
 
 Two systems should hold the same data: a source and the warehouse loaded from it, an old
 system and its replacement. One test, two queries, one on each system, and CAT compares what
-comes back, row by row and column by column:
+comes back, row by row and column by column (shortened here; the project file has the whole
+test):
 
 ```yaml
 - Suite: Reconciliation
@@ -47,7 +48,7 @@ ones run after every load, the expensive ones at night.
 | Rung | Test | Result | What it found |
 |---|---|---|---|
 | 1, counts per table | Every table has as many rows as in the shop | Failed | The order lines: 492 in the warehouse, 498 in the shop |
-| 2, counts and sums per day | Orders and their totals per day match the shop | Failed | Five days: 28 January, 26 March, 17, 25 and 26 June |
+| 2, counts and sums per day | Orders and their totals per day match the shop | Failed | Five order dates: 28 January, 26 March, 17, 25 and 26 June |
 | 3, the ids | Every order of the shop is in the warehouse | Failed | Orders 1050 and 1179 are missing |
 | 4, the full rows | Customers in the warehouse equal the shop | Failed | Customer 7: `DE` in the warehouse, `PL` in the shop |
 | 4, the full rows | Orders in the warehouse equal the shop | Failed | Six orders, see below |
@@ -63,14 +64,16 @@ the shop does: two missing, one twice, one deleted in the shop. The counts agree
 only the order lines differ. A count is the cheapest test and the first to run, never the
 last.
 
-**Rung 2 names the days.** A missing order shows as a day with one order fewer, the order
-loaded twice as a day with one more, the 30 cents as a day whose sum differs. The order
-whose status was not updated does not show at all: a count and a sum do not change when a
-status does.
+**Rung 2 names the days**, by order date. A missing order shows as a day with one order
+fewer; the order loaded twice (an order of 17 June) and the one the shop deleted (25 June)
+as days with one more; the 30 cents as a day whose sum differs. The order whose status was
+not updated does not show at all: a count and a sum do not change when a status does.
 
 **Rung 4 names the rows.** With a key, a row that differs comes as a pair, `<` from the
 first query and `>` from the second, and `!` marks the values that differ. A row on one
-side only has `!` in column `(1)` or `(2)`: the side where it was found.
+side only has `!` in column `(1)` or `(2)`: the side where it was found. A column name in
+brackets is a key column. The top line has the column names of the first query, the bottom
+line those of the second.
 
 ```
 [Reconciliation].[Full rows].[Orders in the warehouse equal the shop] - details:
@@ -117,9 +120,10 @@ tests in the order of the ladder.
   queries sort with `ORDER BY`, or the test says **`Sort data: true`** and CAT sorts both
   sets itself, by the key. `ORDER BY` is the faster way for big tables.
 - **`Key`** names the columns that identify a row: `order_id`, or several, as in
-  `Key: table_name, column_name`. Without a key, CAT can say only that a row is missing on
-  one side; with it, it pairs the rows and shows what differs. The key must be unique; the
-  warning above is what CAT says when it is not.
+  `Key: table_name, column_name`. When the two queries call the column differently, use the
+  name from either one, or the column's position (`Key: 1`). Without a key, CAT can say
+  only that a row is missing on one side; with it, it pairs the rows and shows what
+  differs. The key must be unique; the warning above is what CAT says when it is not.
 - **`Tolerance: 0.01`** lets two numbers that differ by up to a cent count as equal. It
   applies to every pair of values that both read as numbers.
 - **`Maximum errors logged`** sets how many differences CAT collects before it stops, and
@@ -127,7 +131,8 @@ tests in the order of the ladder.
   difference.
 - **`first contains second`**, in rung 3: every row of the second query must be in the
   first, and the first may hold more. Order 1201, which only the warehouse has, does not
-  fail this test.
+  fail this test. This is the one expectation where it matters which system is first; the
+  tests here always put the warehouse first and the shop second.
 - **Values compare leniently.** Text is compared without regard to case unless the test
   says `Ignore case: false`; two values that both read as numbers are compared as numbers;
   two NULLs are equal. The sums per day are rounded in both queries, so that the rounding

@@ -1,4 +1,4 @@
-# The pattern: a load that takes only what changed goes wrong quietly. A late row is skipped,
+# The pattern: a load that takes only what changed goes wrong quietly. A row is skipped,
 # an update is missed, a delete never arrives, a rerun inserts twice, and the load's log
 # says "succeeded" every night. Tests that look at the data on both sides see it.
 #
@@ -89,7 +89,7 @@ Tests:
 
 - Suite: Incremental load
   Test case: Detailed
-  Name: Every order reached the warehouse the night after it was placed
+  Name: No order was loaded later than the night after it was placed
   Description: An order was loaded more than a day after its order date. The load ran late, or picked the order up only on a later night.
   Data source: Warehouse
   Query: |

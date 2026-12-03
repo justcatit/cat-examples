@@ -48,17 +48,17 @@ Tests:
   # Only the name of the file and the customer id: the message names where to look, and
   # holds no name and no e-mail address.
   Query: |
+    WITH done AS (
+      SELECT customer_id FROM "Compliance"."erasure_requests" WHERE completed_on IS NOT NULL
+    )
     SELECT 'customers.csv' AS file, c.customer_id
-    FROM "Shop"."customers" AS c
-    JOIN "Compliance"."erasure_requests" AS r ON r.customer_id = c.customer_id
+    FROM "Shop"."customers" AS c JOIN done ON done.customer_id = c.customer_id
     UNION ALL
     SELECT 'dim_customer.csv', d.customer_id
-    FROM "Warehouse"."dim_customer" AS d
-    JOIN "Compliance"."erasure_requests" AS r ON r.customer_id = d.customer_id
+    FROM "Warehouse"."dim_customer" AS d JOIN done ON done.customer_id = d.customer_id
     UNION ALL
     SELECT 'analytics_export.csv', a.customer_id
-    FROM "Compliance"."analytics_export" AS a
-    JOIN "Compliance"."erasure_requests" AS r ON r.customer_id = a.customer_id
+    FROM "Compliance"."analytics_export" AS a JOIN done ON done.customer_id = a.customer_id
     ORDER BY 2, 1
   Expectation: set is empty
   Maximum errors logged: 10

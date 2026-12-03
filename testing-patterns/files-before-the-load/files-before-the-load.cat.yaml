@@ -67,6 +67,7 @@ Tests:
     WHERE table_schema = 'Delivery' AND table_name = 'orders_2026-07-01'
     ORDER BY ordinal_position
   Expectation: sets match
+  # A key may be a column's position. Here the first column has another name in each query.
   Key: 1
   Maximum errors logged: 10
   Tags: delivery
@@ -105,12 +106,15 @@ Tests:
 - Suite: Delivery
   Test case: The values
   Name: Quantities are whole numbers from 1 to 10
-  Description: An order of the delivery has a quantity of zero, a negative one, or one larger than the marketplace allows.
+  Description: An order of the delivery has a quantity that is not a whole number, or is zero, negative, or larger than the marketplace allows.
   Data source: Delivery
   Query: |
     SELECT order_ref, quantity
-    FROM "Delivery"."orders_2026-07-01"
-    WHERE TRY_CAST(quantity AS INTEGER) IS NULL OR quantity NOT BETWEEN 1 AND 10
+    FROM (
+      SELECT order_ref, quantity, TRY_CAST(quantity AS DOUBLE) AS q
+      FROM "Delivery"."orders_2026-07-01"
+    )
+    WHERE q IS NULL OR q <> floor(q) OR q NOT BETWEEN 1 AND 10
   Expectation: set is empty
   Maximum errors logged: 10
   Tags: delivery

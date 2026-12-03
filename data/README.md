@@ -69,8 +69,8 @@ marketplace sends with them.
 | `analytics_export.csv` | 50 | `customer_id`, `email`, `country`, `orders`: the customers as sent to an analytics agency, the e-mail address masked to its first letter and domain (`a***@example.com`) |
 | `retention.csv` | 3 | `data_source`, `table_name`, `date_column`, `keep_years`: how long the shop keeps a table |
 
-The customers 51 to 54 of the erasure requests were erased properly, so they are in no
-file of the shop.
+Four of the five requests were carried out properly: their customers, 51 to 54, are in no
+file any more. The fifth is customer 23, see the flaws below.
 
 ## The flaws
 

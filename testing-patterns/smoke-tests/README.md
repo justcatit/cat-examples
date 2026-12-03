@@ -1,7 +1,8 @@
 # Testing pattern: smoke tests
 
 Before any clever test, the plain one: is there data where data should be? You select one
-row from where the data should be, and you expect that something comes back:
+row from where the data should be, and you expect that something comes back (shortened
+here; the project file has the whole test):
 
 ```yaml
 - Suite: Smoke
@@ -70,6 +71,10 @@ No row was expected, but at least 1 row exists.
 CAT did NOT scan the entire set. There may be additional rows.
 ```
 
+The last line is there because a message shows one row unless the test asks for more
+(`Maximum errors logged`), and CAT stops reading when the message is full. The date is
+printed the American way, month first: 26 June 2026.
+
 ```
 [Smoke].[Counts].[Orders come in five statuses] - details:
 The expected row count 5 did not match the actual row count 6.
@@ -95,7 +100,8 @@ the newest day, and a few counts.
   suits a number that is known: five statuses, twelve months, six countries.
 - **The newest day** is the grain that catches a load that did not run. "The newest day of
   the shop reached the warehouse" reads two data sources in one query. That works because
-  both are CSV files, which CAT loads into one in-memory DuckDB database; two real systems
+  both are CSV files, which CAT loads into one in-memory DuckDB database, so the queries
+  are DuckDB SQL and may read any file-based data source of the project; two real systems
   are compared with two queries, as in
   [compare data across systems](../compare-data-across-systems/).
 - **`Suite`, `Test case` and `Name`** make the full name of a test,

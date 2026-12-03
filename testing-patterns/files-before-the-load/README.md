@@ -5,7 +5,8 @@ does it have the agreed columns, are the values of the agreed shape, and do its 
 what the partner declares? A file that fails is sent back; a file loaded first and checked
 afterwards has already spread its mistakes into the warehouse and the reports.
 
-The last check is one test across two files, a workbook and a CSV file:
+The last check is one test across two files, a workbook and a CSV file (shortened here; the
+project file has the whole test):
 
 ```yaml
 - Suite: Delivery
@@ -93,8 +94,9 @@ and only the columns with a difference are shown.
 
 ## When the file is not there
 
-When no file matches the connection string, `orders_*.csv`, the run does not stop: "The
-orders file of 1 July is there" fails, and the tests that read the file end with Error. Try
+The connection string is `orders_*.csv`, every delivery in the folder; the tests name the
+file of one day. When that file is not there, the run does not stop: the two tests that ask
+the catalog about the file fail, and the five that read the file end with Error. Try
 it by moving the file away and running again; the third command puts it back:
 
 ```
@@ -107,8 +109,8 @@ mv ../orders_2026-07-01.csv ../../data/delivery/
 😺 passed: 0     😿 failed: 2     🙀 error: 5     🐱 inconclusive: 0
 ```
 
-The second failed test is the one on the columns: with no file, there are no columns. The
-result is the same when the connection string names the file itself, with no `*`. A folder
+The two failed tests are "The orders file of 1 July is there" and the one on the columns:
+with no file, there are no columns. The result is the same when the connection string names the file itself, with no `*`. A folder
 that does not exist is different: the run stops before any test, with a message that names
 the path.
 
@@ -133,7 +135,8 @@ the delivery, the control workbook, and the shop's list of products.
   text, not as a date, so the test on the dates treats it as text. With that row corrected,
   the column is read as a date.
 - **`Key: file`** pairs the rows of the two queries by the file name, so the message shows
-  which value differs. **`Tolerance: 0.01`** lets two amounts that differ by up to a cent
+  which value differs. A key may also be the position of a column: the test on the columns
+  says `Key: 1`, the first column, because that column has another name in each query. **`Tolerance: 0.01`** lets two amounts that differ by up to a cent
   count as equal. **`Maximum errors logged`** sets how many offending rows or differences
   the message shows; the default is one.
 - **`Suite`, `Test case` and `Name`** make the full name of a test,

@@ -49,7 +49,9 @@ breaks "Quantities are positive", and it also makes the lines of that order add 
 than its total, so it shows in "An order total is the sum of its lines" beside order 1141.
 
 A failure message shows one offending row unless the test asks for more (see below); the
-table above says what is wrong in the data, not how many rows each message prints.
+table above says what is wrong in the data, not how many rows each message prints. CAT
+stops reading when the message is full and then says "at least 1 row exists"; when all the
+offending rows fit, it has read the whole set and says "exactly".
 
 With `-l Error`, a failed test prints its rows as it finishes. Shortened here to the part
 that matters:

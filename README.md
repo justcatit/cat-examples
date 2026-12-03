@@ -18,7 +18,7 @@ of projects that work.
 | [`sample-projects/`](sample-projects/) | Whole projects as a data team would keep them, testing a solution from its sources to its reports. |
 | [`data/`](data/) | The small data set the examples share: CSV files and two workbooks. |
 
-This is the beginning: each folder has its first example, and more are being added.
+This is the beginning: more examples are being added to every folder.
 
 ## Run an example
 
