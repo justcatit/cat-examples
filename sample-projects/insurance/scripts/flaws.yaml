@@ -1,0 +1,192 @@
+# The flaw catalogue. make_it_bad.py plants every entry of this list into the generated data
+# and writes flaws-applied.yaml next to the workbooks - the answer key, with the keys of the
+# rows it actually touched.
+#
+# id          V = value, B = business rule, D = drift between the exports of two systems,
+#             S = structure, a column that was renamed, deleted or filled with the wrong shape
+# target      the file and sheet the flaw is planted in
+# rows        how many rows are touched - for a column flaw, how many columns
+# change      what the script does
+# test        the test that catches it, as Suite / Name
+
+- id: V1
+  description: The same policy row is exported twice
+  target: PolicyAdmin_Export.xlsx/Policies
+  rows: 2
+  change: append an exact copy of the row
+  test: Uniqueness / No policy row is exported twice
+
+- id: V2
+  description: One policy number exported twice with a different payment frequency
+  target: PolicyAdmin_Export.xlsx/Policies
+  rows: 2
+  change: append a copy of the row with the other payment frequency
+  test: Uniqueness / No policy number carries two different values
+
+- id: V3
+  description: Policy status with another casing or a stray space
+  target: PolicyAdmin_Export.xlsx/Policies
+  rows: 6
+  change: 'write the status as active, ACTIVE with a trailing space, or Cancelled with a leading space'
+  test: Validity / Policy status comes from the code list
+
+- id: V4
+  description: Coverage type misspelt
+  target: PolicyAdmin_Export.xlsx/Coverages
+  rows: 5
+  change: 'write Comprehensive as Comprehensiv, COMP or comprehensive with a trailing space'
+  test: Validity / Coverage type comes from the code list
+
+- id: V5
+  description: Region written in another way
+  target: PolicyAdmin_Export.xlsx/Policyholders
+  rows: 6
+  change: 'write North as NORTH, north or N.'
+  test: Validity / Region comes from the code list
+
+- id: V6
+  description: Payment amount stored as text
+  target: Claims_Export.xlsx/Payments
+  rows: 3
+  change: 'write the amount as text with a currency sign and a thousands separator'
+  test: Validity / Every payment amount is a number
+
+- id: V7
+  description: Claim without a loss date
+  target: Claims_Export.xlsx/Claims
+  rows: 3
+  change: empty the loss date
+  test: Completeness / Every claim has a loss date
+
+- id: V8
+  description: E-mail address filled with a placeholder that means nothing
+  target: PolicyAdmin_Export.xlsx/Policyholders
+  rows: 4
+  change: 'write the e-mail as N/A, - or NULL'
+  test: Completeness / Every policyholder has a real e-mail address
+
+- id: B1
+  description: Claim on a policy that is in no export at all
+  target: Claims_Export.xlsx/Claims
+  rows: 3
+  change: point the policy number and the VIN at a policy and a vehicle that do not exist
+  test: Integrity / Every claim belongs to an exported policy, ignoring case
+
+- id: B2
+  description: Payment on a claim that does not exist
+  target: Claims_Export.xlsx/Payments
+  rows: 2
+  change: point the claim number at a claim that does not exist, leaving the claim its other payments
+  test: Integrity / Every payment belongs to a claim
+
+- id: B3
+  description: The vehicle on the claim is insured on another policy
+  target: Claims_Export.xlsx/Claims
+  rows: 3
+  change: write the VIN of a vehicle of a different policy
+  test: Integrity / The vehicle on a claim belongs to the claimed policy
+
+- id: B4
+  description: Loss date before the policy started
+  target: Claims_Export.xlsx/Claims
+  rows: 3
+  change: set the loss date 45 days before the effective date of the policy
+  test: Business rules / A loss happens after the policy starts
+
+- id: B5
+  description: Loss date after the policy was cancelled
+  target: Claims_Export.xlsx/Claims
+  rows: 2
+  change: set the loss date 10 days after the cancellation date, and the report date after it
+  test: Business rules / A loss happens before the policy is cancelled
+
+- id: B6
+  description: Indemnity paid above the limit of the coverage
+  target: Claims_Export.xlsx/Payments
+  rows: 2
+  change: raise two indemnity payments of one claim so that together they pass the limit
+  test: Business rules / A claim is not paid above its coverage limit
+
+- id: B7
+  description: Negative deductible
+  target: PolicyAdmin_Export.xlsx/Coverages
+  rows: 2
+  change: write the deductible as a negative amount
+  test: Validity / No negative premium or deductible
+
+- id: B8
+  description: Policy premium is no longer the sum of its coverages
+  target: PolicyAdmin_Export.xlsx/Coverages
+  rows: 4
+  change: raise the premium of one coverage of the policy by 50.00 and leave the total alone
+  test: Business rules / The premium of a policy is the sum of its coverages
+
+- id: B9
+  description: Claim of a type the policy does not cover
+  target: Claims_Export.xlsx/Claims
+  rows: 2
+  change: write a claim type that is on no coverage of the policy
+  test: Business rules / A claim is covered by the policy
+
+- id: B10
+  description: Closed claim without a payment, denied claim with one
+  target: Claims_Export.xlsx/Claims and Payments
+  rows: 3
+  change: remove the payments of two closed claims and add a payment to a denied one
+  test: Business rules / The status of a claim matches its payments
+
+- id: B11
+  description: A TOTAL row typed into the coverage sheet
+  target: PolicyAdmin_Export.xlsx/Coverages
+  rows: 1
+  change: append a row with CoverageId TOTAL, no policy number and the sum of the premium column
+  test: Validity / Every coverage row belongs to a policy
+
+- id: B12
+  description: Expiration date before the effective date
+  target: PolicyAdmin_Export.xlsx/Policies
+  rows: 2
+  change: swap the effective and the expiration date
+  test: Validity / A policy expires after it starts
+
+- id: B13
+  description: Deductible higher than the coverage limit
+  target: PolicyAdmin_Export.xlsx/Coverages
+  rows: 2
+  change: raise the deductible of a Collision coverage above its limit
+  test: Business rules / Collision deductible is below the coverage limit
+
+- id: D5
+  description: The policy number on the claim is in lower case
+  target: Claims_Export.xlsx/Claims
+  rows: 2
+  change: write the policy number of the claim in lower case
+  test: Integrity / Every claim belongs to an exported policy
+
+- id: D6
+  description: Agent code in the agency extract carries a trailing space
+  target: Agency_Extract.xlsx/Agents
+  rows: 3
+  change: add a trailing space to the agent code, which puts the whole book of these agents on the list
+  test: Integrity / Every policy has an agent in the agency extract
+
+- id: S1
+  description: A column renamed by a typo in the header row
+  target: PolicyAdmin_Export.xlsx/Policyholders
+  rows: 1
+  change: write the header PostalCode as PostCode
+  test: Structure / Every export has exactly the expected columns
+
+- id: S2
+  description: A column the export no longer brings
+  target: Claims_Export.xlsx/Claims
+  rows: 1
+  change: remove the Description column from the sheet
+  test: Structure / Every export has exactly the expected columns
+
+- id: S3
+  description: A VIN that lost its last character
+  target: PolicyAdmin_Export.xlsx/Vehicles
+  rows: 2
+  change: cut the VIN of a vehicle that has no claim to 16 characters
+  test: Validity / Identifiers have the expected shape

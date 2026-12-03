@@ -1,0 +1,605 @@
+#========================================  Data sources  =========================================#
+# Three Excel exports from three systems, and the reference workbook the business keeps beside them.
+# The workbooks are loaded into one DuckDB database, so a query may join them freely.
+Data sources:
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Name: PolicyAdmin
+  Provider: Excel@2
+  Technology: Excel
+  Connection string: ../data/PolicyAdmin_Export.xlsx
+  Normalize column names: true
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Name: Claims
+  Provider: Excel@2
+  Technology: Excel
+  Connection string: ../data/Claims_Export.xlsx
+  Normalize column names: true
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Name: Agency
+  Provider: Excel@2
+  Technology: Excel
+  Connection string: ../data/Agency_Extract.xlsx
+  Normalize column names: true
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+# The code lists and the expected structure of the exports. The flaw script never touches this
+# workbook, so it stays the yardstick the other three are held against.
+- Name: Reference
+  Provider: Excel@2
+  Technology: Excel
+  Connection string: ../data/Reference_Tables.xlsx
+  Normalize column names: true
+#===========================================  Queries  ===========================================#
+Queries:
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+# Feeds the coverage template below. The list of types is fixed on purpose: misspelt types and
+# the TOTAL row must not turn into tests of their own.
+- Name: Coverage types
+  Data source: PolicyAdmin
+  Query: |
+    SELECT DISTINCT CoverageType AS coverage_type
+    FROM "PolicyAdmin"."Coverages"
+    WHERE CoverageType IN ('Liability', 'Collision', 'Comprehensive', 'PersonalInjury')
+    ORDER BY 1
+
+#============================================  Tests  ============================================#
+Tests:
+#-------------------------------------------  Smoke  ---------------------------------------------#
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Smoke
+  Order: 1
+  Name: Policyholders are exported
+  Description: The Policyholders sheet of the policy administration export is empty. The export ran, but it brought no customers.
+  Data source: PolicyAdmin
+  Query: SELECT * FROM "PolicyAdmin"."Policyholders" LIMIT 1
+  Expectation: set is not empty
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Smoke
+  Order: 2
+  Name: Policies are exported
+  Description: The Policies sheet of the policy administration export is empty. Nothing else in this project can pass while it is.
+  Data source: PolicyAdmin
+  Query: SELECT * FROM "PolicyAdmin"."Policies" LIMIT 1
+  Expectation: set is not empty
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Smoke
+  Order: 3
+  Name: Vehicles are exported
+  Description: The Vehicles sheet is empty. No insured vehicle came out of the policy administration system.
+  Data source: PolicyAdmin
+  Query: SELECT * FROM "PolicyAdmin"."Vehicles" LIMIT 1
+  Expectation: set is not empty
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Smoke
+  Order: 4
+  Name: Coverages are exported
+  Description: The Coverages sheet is empty. Without coverage lines no premium can be checked.
+  Data source: PolicyAdmin
+  Query: SELECT * FROM "PolicyAdmin"."Coverages" LIMIT 1
+  Expectation: set is not empty
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Smoke
+  Order: 5
+  Name: Claims are exported
+  Description: The Claims sheet of the claims export is empty. The claims system delivered no claim at all.
+  Data source: Claims
+  Query: SELECT * FROM "Claims"."Claims" LIMIT 1
+  Expectation: set is not empty
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Smoke
+  Order: 6
+  Name: Payments are exported
+  Description: The Payments sheet of the claims export is empty. No claim payment was delivered.
+  Data source: Claims
+  Query: SELECT * FROM "Claims"."Payments" LIMIT 1
+  Expectation: set is not empty
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Smoke
+  Order: 7
+  Name: Agents are exported
+  Description: The Agents sheet of the agency extract is empty. Every policy would then look as if its agent did not exist.
+  Data source: Agency
+  Query: SELECT * FROM "Agency"."Agents" LIMIT 1
+  Expectation: set is not empty
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Smoke
+  Order: 8
+  Name: Policy count is in the expected range
+  Description: The export holds far fewer or far more policies than the portfolio has. Expected between 500 and 540 rows.
+  Data source: PolicyAdmin
+  Query: |
+    SELECT count(*) AS policy_count
+    FROM "PolicyAdmin"."Policies"
+    HAVING count(*) NOT BETWEEN 500 AND 540
+  Expectation: set is empty
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Smoke
+  Order: 9
+  Name: The claims export is fresh
+  Description: The newest claim report or payment is more than seven days old, so the export is stale. With the workbooks of this repository it only means that they were generated more than a week ago - run scripts/generate.py for fresh ones.
+  Data source: Claims
+  Query: |
+    SELECT 'newest claim report' AS what, max(ReportDate) AS newest_date
+    FROM "Claims"."Claims"
+    HAVING max(ReportDate) < current_date - 7
+    UNION ALL
+    SELECT 'newest payment', max(PaymentDate)
+    FROM "Claims"."Payments"
+    HAVING max(PaymentDate) < current_date - 7
+  Expectation: set is empty
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Smoke
+  Order: 10
+  Name: Reference tables are present
+  Description: A sheet of Reference_Tables.xlsx is empty. The code lists and the expected columns are the yardstick - without them the tests that use them mean nothing.
+  Data source: Reference
+  Query: |
+    SELECT 'Regions' AS sheet FROM "Reference"."Regions" HAVING count(*) = 0
+    UNION ALL
+    SELECT 'CoverageTypes' FROM "Reference"."CoverageTypes" HAVING count(*) = 0
+    UNION ALL
+    SELECT 'PolicyStatuses' FROM "Reference"."PolicyStatuses" HAVING count(*) = 0
+    UNION ALL
+    SELECT 'ExpectedColumns' FROM "Reference"."ExpectedColumns" HAVING count(*) = 0
+  Expectation: set is empty
+#-----------------------------------------  Structure  -------------------------------------------#
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Structure
+  Order: 1
+  Name: Every export has exactly the expected columns
+  Description: The columns CAT loaded from the three exports differ from the ExpectedColumns sheet. A renamed column shows twice - the old name missing, the new one unexpected.
+  First data source: Reference
+  First query: |
+    -- CAT lower-cases a header and turns its spaces into underscores; the sheet keeps the header as written.
+    SELECT Workbook, Sheet, lower(replace("Column", ' ', '_')) AS ColumnName
+    FROM "Reference"."ExpectedColumns"
+  Second data source: Reference
+  Second query: |
+    SELECT table_schema AS Workbook, table_name AS Sheet, column_name AS ColumnName
+    FROM information_schema.columns
+    WHERE table_schema IN ('PolicyAdmin', 'Claims', 'Agency')
+  Expectation: sets match
+  Sort data: true
+  Key: Workbook, Sheet, ColumnName
+  Maximum errors logged: 10
+#-----------------------------------------  Uniqueness  ------------------------------------------#
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Uniqueness
+  Order: 1
+  Name: No policy row is exported twice
+  Description: The same policy row is in the export more than once. Every count of policies, premiums and coverages built on this sheet is too high.
+  Data source: PolicyAdmin
+  Query: |
+    SELECT PolicyNumber, PolicyholderId, AgentCode, EffectiveDate, ExpirationDate, Status,
+           CancellationDate, TotalPremium, PaymentFrequency, count(*) AS copies
+    FROM "PolicyAdmin"."Policies"
+    GROUP BY ALL
+    HAVING count(*) > 1
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Uniqueness
+  Order: 2
+  Name: No policy number carries two different values
+  Description: One policy number is in the export twice with a different payment frequency. The two rows disagree and nothing says which of them is right.
+  Data source: PolicyAdmin
+  Query: |
+    SELECT PolicyNumber,
+           count(*) AS rows_exported,
+           min(PaymentFrequency) || ' / ' || max(PaymentFrequency) AS frequencies
+    FROM "PolicyAdmin"."Policies"
+    GROUP BY PolicyNumber
+    HAVING count(DISTINCT PaymentFrequency) > 1
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Uniqueness
+  Order: 3
+  Name: Every VIN is insured once
+  Description: The same vehicle identification number is on more than one row of the Vehicles sheet.
+  Data source: PolicyAdmin
+  Query: |
+    SELECT VIN, count(*) AS copies
+    FROM "PolicyAdmin"."Vehicles"
+    GROUP BY VIN
+    HAVING count(*) > 1
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Uniqueness
+  Order: 4
+  Name: Every claim number is used once
+  Description: The same claim number is on more than one row of the Claims sheet. Reserves and payments would be counted twice.
+  Data source: Claims
+  Query: |
+    SELECT Claim_No, count(*) AS copies
+    FROM "Claims"."Claims"
+    GROUP BY Claim_No
+    HAVING count(*) > 1
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Uniqueness
+  Order: 5
+  Name: Every payment id is used once
+  Description: The same payment id is on more than one row of the Payments sheet, so a payment is counted twice.
+  Data source: Claims
+  Query: |
+    SELECT Payment_Id, count(*) AS copies
+    FROM "Claims"."Payments"
+    GROUP BY Payment_Id
+    HAVING count(*) > 1
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+#----------------------------------------  Completeness  -----------------------------------------#
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Completeness
+  Order: 1
+  Name: Every claim has a loss date
+  Description: A claim without a loss date cannot be placed in a policy term, and no ageing or reserving report can use it.
+  Data source: Claims
+  Query: |
+    SELECT Claim_No, Policy_No, ReportDate, Status
+    FROM "Claims"."Claims"
+    WHERE LossDate IS NULL
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Completeness
+  Order: 2
+  Name: Every policyholder has a real e-mail address
+  Description: The e-mail is blank or holds a placeholder that means nothing - NULL, N/A or a dash. These customers cannot be contacted at all.
+  Data source: PolicyAdmin
+  Query: |
+    SELECT PolicyholderId, FirstName, LastName, Email
+    FROM "PolicyAdmin"."Policyholders"
+    WHERE Email IS NULL
+       OR trim(Email) = ''
+       OR upper(trim(Email)) IN ('NULL', 'N/A', '-', 'NONE')
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+#------------------------------------------  Validity  -------------------------------------------#
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Validity
+  Order: 1
+  Name: Policy status comes from the code list
+  Description: The status on a policy is not on the PolicyStatuses sheet of Reference_Tables.xlsx, compared as exported - a casing difference or a stray space counts too.
+  Data source: PolicyAdmin
+  Query: |
+    SELECT PolicyNumber, Status, EffectiveDate
+    FROM "PolicyAdmin"."Policies"
+    WHERE Status NOT IN (SELECT Status FROM "Reference"."PolicyStatuses")
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Validity
+  Order: 2
+  Name: Coverage type comes from the code list
+  Description: The coverage type on a coverage line is not on the CoverageTypes sheet of Reference_Tables.xlsx. A misspelt type never matches a claim.
+  Data source: PolicyAdmin
+  Query: |
+    SELECT CoverageId, PolicyNumber, CoverageType, Premium
+    FROM "PolicyAdmin"."Coverages"
+    WHERE CoverageType NOT IN (SELECT CoverageType FROM "Reference"."CoverageTypes")
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Validity
+  Order: 3
+  Name: Region comes from the code list
+  Description: The region of a policyholder is not on the Regions sheet of Reference_Tables.xlsx. Regional reports split the same region into several.
+  Data source: PolicyAdmin
+  Query: |
+    SELECT PolicyholderId, City, Region
+    FROM "PolicyAdmin"."Policyholders"
+    WHERE Region NOT IN (SELECT Region FROM "Reference"."Regions")
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Validity
+  Order: 4
+  Name: Every payment amount is a number
+  Description: The amount cannot be read as a number; a currency sign or a separator came with it. One such cell turns the whole column into text.
+  Data source: Claims
+  Query: |
+    SELECT Payment_Id, Claim_No, PaymentDate, Amount
+    FROM "Claims"."Payments"
+    WHERE TRY_CAST(Amount AS DECIMAL(12, 2)) IS NULL
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Validity
+  Order: 5
+  Name: No negative premium or deductible
+  Description: A coverage line carries a premium that is not positive or a negative deductible. Neither can be right, and both distort the premium of the policy.
+  Data source: PolicyAdmin
+  Query: |
+    SELECT CoverageId, PolicyNumber, CoverageType, Premium, Deductible
+    FROM "PolicyAdmin"."Coverages"
+    WHERE Premium <= 0 OR Deductible < 0
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Validity
+  Order: 6
+  Name: Every coverage row belongs to a policy
+  Description: A coverage row has no policy number. That is how a subtotal typed into the sheet shows up, and every sum over the column counts it in.
+  Data source: PolicyAdmin
+  Query: |
+    SELECT CoverageId, CoverageType, Premium
+    FROM "PolicyAdmin"."Coverages"
+    WHERE PolicyNumber IS NULL OR trim(PolicyNumber) = ''
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Validity
+  Order: 7
+  Name: A policy expires after it starts
+  Description: The expiration date is before the effective date, so the policy term is negative. Usually the two dates were swapped somewhere on the way.
+  Data source: PolicyAdmin
+  Query: |
+    SELECT PolicyNumber, EffectiveDate, ExpirationDate
+    FROM "PolicyAdmin"."Policies"
+    WHERE ExpirationDate < EffectiveDate
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Validity
+  Order: 8
+  Name: Identifiers have the expected shape
+  Description: A policy number is not POL-YYYY-NNNNNN, or a VIN is not 17 characters long. An identifier of the wrong shape belongs to another system or was cut off.
+  Data source: PolicyAdmin
+  Query: |
+    SELECT 'policy number' AS what, PolicyNumber AS identifier,
+           'POL-YYYY-NNNNNN' AS expected_shape
+    FROM "PolicyAdmin"."Policies"
+    WHERE NOT regexp_matches(PolicyNumber, '^POL-\d{4}-\d{6}$')
+    UNION ALL
+    SELECT 'VIN', VIN, '17 characters'
+    FROM "PolicyAdmin"."Vehicles"
+    WHERE length(VIN) <> 17
+    ORDER BY 1, 2
+  Expectation: set is empty
+  Maximum errors logged: 10
+#------------------------------------------  Integrity  ------------------------------------------#
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Integrity
+  Order: 1
+  Name: Every claim belongs to an exported policy
+  Description: A policy number used on claims is on no policy row. Compared exactly, so a number that only differs in casing fails here too.
+  First data source: PolicyAdmin
+  First query: |
+    SELECT DISTINCT PolicyNumber
+    FROM "PolicyAdmin"."Policies"
+  Second data source: Claims
+  Second query: |
+    SELECT DISTINCT Policy_No AS PolicyNumber
+    FROM "Claims"."Claims"
+    WHERE Policy_No IS NOT NULL
+  Expectation: first contains second
+  Sort data: true
+  Key: PolicyNumber
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Integrity
+  Order: 2
+  Name: Every claim belongs to an exported policy, ignoring case
+  Description: A policy number used on claims is on no policy row even in upper case. These are the real orphans; the exact test above adds the ones only spelt differently.
+  First data source: PolicyAdmin
+  First query: |
+    SELECT DISTINCT PolicyNumber
+    FROM "PolicyAdmin"."Policies"
+  Second data source: Claims
+  Second query: |
+    SELECT DISTINCT upper(Policy_No) AS PolicyNumber
+    FROM "Claims"."Claims"
+    WHERE Policy_No IS NOT NULL
+  Expectation: first contains second
+  Sort data: true
+  Key: PolicyNumber
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Integrity
+  Order: 3
+  Name: Every payment belongs to a claim
+  Description: A claim number used on payments is on no claim row. The money was paid against a claim nobody can find.
+  First data source: Claims
+  First query: |
+    SELECT DISTINCT Claim_No
+    FROM "Claims"."Claims"
+  Second data source: Claims
+  Second query: |
+    SELECT DISTINCT Claim_No
+    FROM "Claims"."Payments"
+  Expectation: first contains second
+  Sort data: true
+  Key: Claim_No
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Integrity
+  Order: 4
+  Name: Every policy has an agent in the agency extract
+  Description: An agent code used on policies is on no row of the agency extract. Compared as exported - a trailing space in the extract is enough to fail.
+  First data source: Agency
+  First query: |
+    SELECT DISTINCT Agent_Code AS AgentCode
+    FROM "Agency"."Agents"
+  Second data source: PolicyAdmin
+  Second query: |
+    SELECT DISTINCT AgentCode
+    FROM "PolicyAdmin"."Policies"
+  Expectation: first contains second
+  Sort data: true
+  Key: AgentCode
+  Maximum errors logged: 10
+  Log number of errors: true
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Integrity
+  Order: 5
+  Name: Every policy has an agent in the agency extract, ignoring spaces
+  Description: An agent code used on policies is on no row of the agency extract even with spaces trimmed. When this passes and the exact test fails, only spelling is off.
+  First data source: Agency
+  First query: |
+    SELECT DISTINCT trim(Agent_Code) AS AgentCode
+    FROM "Agency"."Agents"
+  Second data source: PolicyAdmin
+  Second query: |
+    SELECT DISTINCT AgentCode
+    FROM "PolicyAdmin"."Policies"
+  Expectation: first contains second
+  Sort data: true
+  Key: AgentCode
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Integrity
+  Order: 6
+  Name: The vehicle on a claim belongs to the claimed policy
+  Description: The VIN and policy on a claim are not a pair the policy administration knows - wrong policy, wrong vehicle, or a policy the export does not have.
+  First data source: PolicyAdmin
+  First query: |
+    SELECT VIN, PolicyNumber
+    FROM "PolicyAdmin"."Vehicles"
+  Second data source: Claims
+  Second query: |
+    SELECT DISTINCT VIN, upper(Policy_No) AS PolicyNumber
+    FROM "Claims"."Claims"
+    WHERE VIN IS NOT NULL AND Policy_No IS NOT NULL
+  Expectation: first contains second
+  Sort data: true
+  Key: VIN, PolicyNumber
+  Maximum errors logged: 10
+#----------------------------------------  Business rules  ---------------------------------------#
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Business rules
+  Order: 1
+  Name: A loss happens after the policy starts
+  Description: The loss date is before the effective date of the policy, so the damage happened before the cover existed. Such a claim must not be paid.
+  Data source: Claims
+  Query: |
+    SELECT c.Claim_No, c.LossDate, p.PolicyNumber, p.EffectiveDate
+    FROM "Claims"."Claims" c
+    JOIN "PolicyAdmin"."Policies" p ON p.PolicyNumber = c.Policy_No
+    WHERE c.LossDate < p.EffectiveDate
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Business rules
+  Order: 2
+  Name: A loss happens before the policy is cancelled
+  Description: The loss date is after the cancellation date of the policy. The cover was already gone on the day of the loss.
+  Data source: Claims
+  Query: |
+    SELECT c.Claim_No, c.LossDate, p.PolicyNumber, p.CancellationDate
+    FROM "Claims"."Claims" c
+    JOIN "PolicyAdmin"."Policies" p ON p.PolicyNumber = c.Policy_No
+    WHERE p.CancellationDate IS NOT NULL
+      AND c.LossDate > p.CancellationDate
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Business rules
+  Order: 3
+  Name: A claim is not paid above its coverage limit
+  Description: The indemnity paid on the claim is higher than the limit of the coverage that pays it. The amounts are converted, as one text cell makes the column text.
+  Data source: Claims
+  Query: |
+    WITH indemnity AS (
+        SELECT Claim_No, sum(TRY_CAST(Amount AS DECIMAL(12, 2))) AS paid
+        FROM "Claims"."Payments"
+        WHERE PaymentType = 'Indemnity'
+        GROUP BY Claim_No
+    )
+    SELECT c.Claim_No, c.ClaimType, i.paid, cov.CoverageLimit
+    FROM indemnity i
+    JOIN "Claims"."Claims" c ON c.Claim_No = i.Claim_No
+    JOIN "PolicyAdmin"."Coverages" cov ON cov.PolicyNumber = c.Policy_No
+                                      AND cov.CoverageType = c.ClaimType
+    WHERE i.paid > cov.CoverageLimit
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Business rules
+  Order: 4
+  Name: The premium of a policy is the sum of its coverages
+  Description: The total premium on a policy differs from the sum of its coverage lines by more than a cent. A cent of rounding is allowed on purpose.
+  First data source: PolicyAdmin
+  First query: |
+    SELECT DISTINCT PolicyNumber, TotalPremium
+    FROM "PolicyAdmin"."Policies"
+  Second data source: PolicyAdmin
+  Second query: |
+    SELECT PolicyNumber, round(sum(Premium), 2) AS SumOfCoverages
+    FROM "PolicyAdmin"."Coverages"
+    WHERE PolicyNumber IS NOT NULL
+    GROUP BY PolicyNumber
+  Expectation: second contains first
+  Sort data: true
+  Key: PolicyNumber
+  Tolerance: 0.01
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Business rules
+  Order: 5
+  Name: A claim is covered by the policy
+  Description: The policy has no coverage of the type the claim was filed under. Nothing on the policy pays this claim.
+  Data source: Claims
+  Query: |
+    SELECT c.Claim_No, c.Policy_No, c.ClaimType
+    FROM "Claims"."Claims" c
+    JOIN "PolicyAdmin"."Policies" p ON p.PolicyNumber = c.Policy_No
+    WHERE NOT EXISTS (SELECT 1
+                      FROM "PolicyAdmin"."Coverages" cov
+                      WHERE cov.PolicyNumber = c.Policy_No
+                        AND cov.CoverageType = c.ClaimType)
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+- Suite: Business rules
+  Order: 6
+  Name: The status of a claim matches its payments
+  Description: A closed claim has no payment, or a denied claim has one. Either the status or the payment is wrong, and both readings are bad news.
+  Data source: Claims
+  Query: |
+    SELECT c.Claim_No, c.Status, count(p.Payment_Id) AS payments
+    FROM "Claims"."Claims" c
+    LEFT JOIN "Claims"."Payments" p ON p.Claim_No = c.Claim_No
+    GROUP BY c.Claim_No, c.Status
+    HAVING (c.Status = 'Closed' AND count(p.Payment_Id) = 0)
+        OR (c.Status = 'Denied' AND count(p.Payment_Id) > 0)
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - #
+# One test per coverage type, made from the query "Coverage types" above.
+- Suite: Business rules
+  Order: 7
+  Name: '%coverage_type% deductible is below the coverage limit'
+  Metadata: Coverage types
+  Description: Every %coverage_type% coverage must have a deductible lower than its limit. When the deductible is the higher of the two, the cover pays nothing at all.
+  Data source: PolicyAdmin
+  Query: |
+    SELECT CoverageId, PolicyNumber, Deductible, CoverageLimit
+    FROM "PolicyAdmin"."Coverages"
+    WHERE CoverageType = '%coverage_type%'
+      AND Deductible >= CoverageLimit
+    ORDER BY 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+#=================================================================================================#

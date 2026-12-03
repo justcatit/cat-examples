@@ -1,0 +1,142 @@
+# The pattern: write the rule as the query that returns the rows breaking it,
+# and expect that nothing comes back.
+#
+#   Query:        SELECT the rows that are wrong
+#   Expectation:  set is empty
+#
+# When the test fails, the rows it returned are the failure message: you see which rows are
+# wrong, not only that something is. Select the columns you will want to read there.
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv
+
+Tests:
+#------------------------------------------  Orphans  --------------------------------------------#
+- Suite: Integrity
+  Name: Every order belongs to a customer
+  Description: An order points to a customer who is not in the customers file. Its revenue cannot be assigned to anybody.
+  Data source: Shop
+  Query: |
+    SELECT o.order_id, o.customer_id, o.order_date
+    FROM "Shop"."orders" AS o
+    LEFT JOIN "Shop"."customers" AS c ON c.customer_id = o.customer_id
+    WHERE c.customer_id IS NULL
+  Expectation: set is empty
+  Tags: integrity
+
+- Suite: Integrity
+  Name: Every order line belongs to an order
+  Description: An order line points to an order that is not in the orders file.
+  Data source: Shop
+  Query: |
+    SELECT l.order_id, l.line_number
+    FROM "Shop"."order_lines" AS l
+    LEFT JOIN "Shop"."orders" AS o ON o.order_id = l.order_id
+    WHERE o.order_id IS NULL
+  Expectation: set is empty
+  Tags: integrity
+
+#-----------------------------------------  Duplicates  ------------------------------------------#
+- Suite: Uniqueness
+  Name: No two customers share an e-mail address
+  Description: The same e-mail address is on more than one customer. One person is probably in the file twice.
+  Data source: Shop
+  Query: |
+    SELECT email, count(*) AS customers, min(customer_id) AS first_id, max(customer_id) AS last_id
+    FROM "Shop"."customers"
+    WHERE email IS NOT NULL
+    GROUP BY email
+    HAVING count(*) > 1
+  Expectation: set is empty
+  Tags: uniqueness
+
+- Suite: Uniqueness
+  Name: An order id appears once
+  Description: The same order id is in the orders file more than once. Every sum built on this file is too high.
+  Data source: Shop
+  Query: |
+    SELECT order_id, count(*) AS times
+    FROM "Shop"."orders"
+    GROUP BY order_id
+    HAVING count(*) > 1
+  Expectation: set is empty
+  Tags: uniqueness
+
+#---------------------------------------  Missing values  ----------------------------------------#
+- Suite: Completeness
+  Name: Every customer has an e-mail address
+  Description: A customer has no e-mail address, so the order confirmation cannot reach them.
+  Data source: Shop
+  Query: |
+    SELECT customer_id, name
+    FROM "Shop"."customers"
+    WHERE email IS NULL OR trim(email) = ''
+  Expectation: set is empty
+  Tags: completeness
+
+#------------------------------------  Values out of range  --------------------------------------#
+- Suite: Validity
+  Name: Quantities are positive
+  Description: An order line has a quantity of zero or less. Returns are not booked as negative lines in this shop.
+  Data source: Shop
+  Query: |
+    SELECT order_id, line_number, product_id, quantity
+    FROM "Shop"."order_lines"
+    WHERE quantity <= 0
+  Expectation: set is empty
+  Tags: validity
+
+- Suite: Validity
+  Name: No order is dated in the future
+  Description: An order carries a date later than today. The date format was probably read the wrong way round.
+  Data source: Shop
+  Query: |
+    SELECT order_id, order_date
+    FROM "Shop"."orders"
+    WHERE order_date > current_date
+  Expectation: set is empty
+  Tags: validity
+
+#------------------------------------  A code not on the list  -----------------------------------#
+- Suite: Validity
+  Name: Every order status is a known one
+  Description: An order has a status that is not on the list. Reports that group by status will show a group nobody expects.
+  Data source: Shop
+  Query: |
+    SELECT order_id, status
+    FROM "Shop"."orders"
+    WHERE status NOT IN ('new', 'paid', 'shipped', 'delivered', 'cancelled')
+  Expectation: set is empty
+  Tags: validity
+
+#----------------------------------  A rule across two tables  -----------------------------------#
+- Suite: Business rules
+  Name: An order total is the sum of its lines
+  Description: The total on an order differs from quantity times unit price summed over its lines.
+  Data source: Shop
+  Query: |
+    SELECT o.order_id, o.total, round(sum(l.quantity * l.unit_price), 2) AS sum_of_lines
+    FROM "Shop"."orders" AS o
+    JOIN "Shop"."order_lines" AS l ON l.order_id = o.order_id
+    GROUP BY o.order_id, o.total
+    HAVING abs(o.total - sum(l.quantity * l.unit_price)) > 0.005
+  Expectation: set is empty
+  # Show up to ten offending rows in the failure message, and count them all.
+  Maximum errors logged: 10
+  Log number of errors: true
+  Tags: business-rules
+
+- Suite: Business rules
+  Name: No payment is higher than its order
+  Description: A payment is larger than the total of the order it pays.
+  Data source: Shop
+  Query: |
+    SELECT p.payment_id, p.order_id, p.amount, o.total
+    FROM "Shop"."payments" AS p
+    JOIN "Shop"."orders" AS o ON o.order_id = p.order_id
+    WHERE p.amount > o.total
+  Expectation: set is empty
+  Tags: business-rules
