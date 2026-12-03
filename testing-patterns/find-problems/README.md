@@ -44,10 +44,15 @@ catcli run -p find-problems.cat.yaml -l Error
 | An order total is the sum of its lines | Failed | Orders 1024 and 1141 |
 | No payment is higher than its order | Passed | |
 
-One flaw can fail two tests. The negative quantity on order 1024 breaks "Quantities are
-positive", and it also makes the lines of that order add up to less than its total.
+Six flaws and six failed tests, but not one each. The negative quantity on order 1024
+breaks "Quantities are positive", and it also makes the lines of that order add up to less
+than its total, so it shows in "An order total is the sum of its lines" beside order 1141.
 
-With `-l Error`, a failed test prints its rows as it finishes:
+A failure message shows one offending row unless the test asks for more (see below); the
+table above says what is wrong in the data, not how many rows each message prints.
+
+With `-l Error`, a failed test prints its rows as it finishes. Shortened here to the part
+that matters:
 
 ```
 [Business rules].[An order total is the sum of its lines] - details:
@@ -76,7 +81,10 @@ rule across two tables.
 - **`Maximum errors logged`** sets how many offending rows the message shows; the default
   is one. **`Log number of errors: true`** makes CAT count them all. The test on order
   totals uses both.
-- **`Tags`** let you run a part of the suite: `catcli run -p find-problems.cat.yaml -i validity`.
+- **`Tags`** let you run a part of the suite. `-i` (include tags) runs only the tests that
+  carry the tag: `catcli run -p find-problems.cat.yaml -i validity`.
+- **`Suite` and `Name`** make the full name of a test, `[Validity].[Quantities are positive]`,
+  which is what the run prints. `Suite` is optional.
 
 ## Read more
 

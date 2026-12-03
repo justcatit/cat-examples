@@ -11,7 +11,8 @@ in them is invented.
 | `order_lines.csv` | 498 | `order_id`, `line_number`, `product_id`, `quantity`, `unit_price` |
 | `payments.csv` | 166 | `payment_id`, `order_id`, `paid_on`, `amount`, `method` |
 
-An order has one to four lines. Orders that are paid, shipped or delivered have a payment.
+An order has one to four lines. Its `status` is one of `new`, `paid`, `shipped`, `delivered`
+and `cancelled`. Orders that are paid, shipped or delivered have a payment.
 
 ## The flaws
 
@@ -24,7 +25,7 @@ Six things are wrong in the data, on purpose. The examples find them.
 | A customer with no e-mail address | `customers.csv`, customer 42 |
 | A negative quantity | `order_lines.csv`, order 1024 |
 | A status that is not on the list (`shiped`) | `orders.csv`, order 1089 |
-| A total that is not the sum of its lines | `orders.csv`, order 1141 |
+| A total that is not the sum of its lines | `orders.csv`, order 1141 (the negative quantity above does the same to order 1024) |
 
 ## Where the files come from
 

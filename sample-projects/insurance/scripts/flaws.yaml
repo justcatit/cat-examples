@@ -2,8 +2,9 @@
 # and writes flaws-applied.yaml next to the workbooks - the answer key, with the keys of the
 # rows it actually touched.
 #
-# id          V = value, B = business rule, D = drift between the exports of two systems,
-#             S = structure, a column that was renamed, deleted or filled with the wrong shape
+# id          a letter and a number; the letter groups the flaws loosely (V value, B business
+#             rule, D drift between the exports of two systems, S structure) and the numbers
+#             have gaps
 # target      the file and sheet the flaw is planted in
 # rows        how many rows are touched - for a column flaw, how many columns
 # change      what the script does

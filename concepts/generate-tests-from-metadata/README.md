@@ -43,7 +43,8 @@ Tests:
   Metadata: Tables of the shop
 ```
 
-When the project opens, CAT runs the query and makes one test per row: `customers has rows`,
+When CAT opens the project, which every `run` and `show` does first, it runs the query and
+makes one test per row: `customers has rows`,
 `orders has rows`, and so on. `%TABLE_NAME%` is replaced in every property of the test: the
 name, the description, the query, the test case.
 
@@ -56,8 +57,9 @@ name, the description, the query, the test case.
 ## Try it
 
 Copy any CSV file into [`data/shop`](../../data/shop/) under a new name and run again. The
-new file gets its smoke test, and the ordinary test "The shop has five tables" fails to tell
-you that the set of tables changed.
+new file gets its smoke test, and one more test for each of its columns whose name ends with
+`_id`. The ordinary test "The shop has five tables" fails, to tell you that the set of
+tables changed. Delete the copy afterwards: the other examples read the same folder.
 
 To see the tests a project expands to without running them:
 
@@ -67,10 +69,16 @@ catcli show -p generate-tests-from-metadata.cat.yaml --tests
 
 ## What to look at in the project file
 
-- **The column names of the metadata query are the placeholders.** The query aliases its
-  columns in upper case so that they stand out in the templates.
+- **The column names of the metadata query are the placeholders**, and their case matters:
+  `%TABLE_NAME%` is not `%table_name%`. The query here aliases its columns in upper case so
+  that they stand out in the templates.
+- **`Test case`** is a grouping level between `Suite` and `Name`. The second template puts
+  the table name there, so its tests are named `[Completeness].[orders].[orders.customer_id is filled]`.
 - **Quote a name that starts with a placeholder**, as in `Name: "%TABLE_NAME% has rows"`.
   YAML does not accept a plain value that begins with `%`.
+- **The same `%NAME%` form is used for environment variables.** A placeholder is replaced
+  only when a column or a variable of that name exists, so the `%` of a SQL `LIKE` pattern
+  is left alone.
 - **The metadata query can read anything**: the engine's catalog as here, a list of tables
   kept in a workbook, a table of customers or contracts. Whatever a query can list can
   become one test each.

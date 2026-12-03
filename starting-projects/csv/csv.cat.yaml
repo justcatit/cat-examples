@@ -1,26 +1,27 @@
 # A starting project for CSV files.
-# Copy this folder, point the connection string at your own files and replace the second test.
+# Copy this folder, point the connection string at your own files and replace the last two tests.
 
 Data sources:
-# One data source may hold many files. Each file becomes a table named after it:
-# "Shop"."orders", "Shop"."customers", ... The path is relative to this project file.
+# One data source may hold many files. Each file becomes a table named after the data source
+# and the file: "Shop"."orders", "Shop"."customers", ... The path is relative to this project file.
 - Name: Shop
   Provider: Csv@2
   Technology: Csv
   Connection string: ../../data/shop/*.csv
 
 Tests:
-# The connectivity test: it touches no file, so it passes as soon as CAT runs.
+# The connectivity test: it asks for no table, so it passes as soon as CAT has found and loaded
+# the files. A `Description` says what is wrong when the test fails; it is printed with the failure.
 - Suite: Connectivity
   Name: CAT answers
-  Description: The query returned nothing. CAT itself is not working; the files are not the problem.
+  Description: The query returned nothing, although it asks for no table. Something is wrong with CAT or with the data source.
   Data source: Shop
   Query: SELECT 'cat' AS answer
   Expectation: set is not empty
 
-# A realistic first test: the file was delivered and it is not empty.
+# A realistic first test: the file is not empty.
 - Suite: Orders
-  Name: Orders are delivered
+  Name: The orders file has rows
   Description: The orders file has no rows. The export ran, but it brought no orders.
   Data source: Shop
   Query: SELECT * FROM "Shop"."orders" LIMIT 1

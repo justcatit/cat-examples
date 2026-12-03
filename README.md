@@ -18,14 +18,20 @@ of projects that work.
 | [`sample-projects/`](sample-projects/) | Whole projects as a data team would keep them, testing a solution from its sources to its reports. |
 | [`data/`](data/) | The small data set the examples share, as CSV files. |
 
-More examples are being added to every folder.
+This is the beginning: each folder has its first example, and more are being added.
 
 ## Run an example
 
 1. Install CAT CLI: [installation](https://docs.justcat.it/reference/cat-cli/installation/).
-   It runs on Windows, Linux and macOS.
-2. Sign in once: `catcli signin --email you@example.com`, then again with the code you get
-   by e-mail.
+   It runs on Windows and Linux, and on macOS as a preview.
+2. Sign in once, in two steps. The first sends a code to your e-mail, the second uses it:
+
+   ```
+   catcli signin --email you@example.com
+   catcli signin --email you@example.com --code 123456
+   ```
+
+   More in [signin](https://docs.justcat.it/reference/cat-cli/signin/).
 3. Clone this repository and run a project:
 
    ```
@@ -34,13 +40,18 @@ More examples are being added to every folder.
    catcli run -p find-problems.cat.yaml -l Error
    ```
 
-`-l Error` prints the details of every failed test: the rows that broke the rule.
+`-p` names the project file. `-l` is the logging level; with `-l Error` the run also prints
+the details of every test that did not pass: the rows that broke the rule. All options are
+on [run](https://docs.justcat.it/reference/cat-cli/run/). A test ends as Passed, Failed,
+Error or Inconclusive; [Results](https://docs.justcat.it/reference/tests/results/) says what
+each means.
 
-The same project files open in CAT Studio, the Windows desktop application, where you run
-one test with a click and see its rows.
+The same project files open in [CAT Studio](https://docs.justcat.it/get-started/cat-studio/),
+the Windows desktop application, where you run one test with a click and see its rows.
 
-Every README says whether its example runs right after a clone. Those that do need nothing
-but the free Starter plan. What each plan includes is on
+Every README says whether its example runs right after a clone. Those that do run on the
+free Starter plan, when you run them yourself on your own machine. A run inside a container
+or a pipeline needs the Enterprise plan. What each plan includes is on
 [Compare plans](https://docs.justcat.it/compare-plans/).
 
 ## Working with a coding agent

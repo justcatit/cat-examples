@@ -6,12 +6,12 @@ the code lists and the columns every export must have. The CAT project tests wha
 team would want to know before loading any of it: did everything arrive, does it have the
 expected structure, do the exports fit together, do the business rules hold.
 
-**Runs after a clone:** yes, 42 tests. All pass during the first week after the workbooks
-were generated. After that one test fails, and it is right to:
+**Runs after a clone:** yes, 42 tests. The workbooks were generated on 3 December 2026. From
+a week after that day one test fails, and it is right to:
 
 | Test | Why it fails |
 |---|---|
-| `[Smoke].[9].[The claims export is fresh]` | It expects the newest claim to be at most seven days old. The committed workbooks get older every day; the test says the data is stale, and it is. |
+| The claims export is fresh (suite Smoke) | It expects the newest claim to be at most seven days old. The committed workbooks get older every day; the test says the data is stale, and it is. |
 
 ```
 cd sample-projects/insurance
@@ -35,6 +35,8 @@ Everything in the workbooks is generated; no person or policy in them exists.
 
 Each system names the shared keys its own way: `PolicyNumber`, `Policy No`, `Agent Code`.
 That is what three systems look like, and it is why the joins in the tests are worth reading.
+The data sources set `Normalize column names: true`, so a header with a space becomes a
+column a query can name without quotes: `Policy No` is `Policy_No` in the SQL.
 
 ## What the project tests
 
@@ -54,9 +56,9 @@ That is what three systems look like, and it is why the joins in the tests are w
   and every sheet a table: `"PolicyAdmin"."Policies"`, `"Claims"."Payments"`. CAT loads them
   into one in-memory database, so a single query joins a claim from one workbook to its
   policy in another.
-- **The rules are data, not SQL.** The allowed regions and statuses are read from
-  `Reference_Tables.xlsx`. When the business adds a status, they edit the workbook and no
-  test changes.
+- **Code lists are data, not SQL.** The allowed regions, statuses and coverage types are
+  read from `Reference_Tables.xlsx`. When the business adds a region, they edit the workbook
+  and the test that checks regions does not change.
 - **The structure test compares two sets.** One query reads the expected columns from the
   reference workbook, the other reads the columns CAT loaded, and the expectation is
   `sets match`. A renamed column shows up twice: the old name missing, the new one
@@ -66,9 +68,14 @@ That is what three systems look like, and it is why the joins in the tests are w
   run has 42 tests.
 - **Every `Description` says what is wrong when the test fails**, so the failure can be
   forwarded to the person who owns the export.
-- **Suites and `Order`** give every test a full name such as
-  `[Integrity].[2].[Every claim belongs to an exported policy]`, which is what filters and
-  reports use.
+- **`Suite`, `Order` and `Name`** make the full name of a test, such as
+  `[Integrity].[1].[Every claim belongs to an exported policy]`, which is what the run
+  prints and what filters match. `Order` is a part of the name; CAT does not run tests in
+  that order.
+- **Some tests compare two sets** (`sets match`, `first contains second`,
+  `second contains first`) with `Key`, `Sort data` and `Tolerance`. What these do is in
+  [Expectations](https://docs.justcat.it/reference/tests/expectations/overview/) and
+  [Test properties](https://docs.justcat.it/reference/tests/properties/).
 
 ## Break it and watch the tests find it
 
@@ -79,19 +86,22 @@ python scripts/make_it_bad.py     # plants 26 flaws in the workbooks
 catcli run -p tests/insurance.cat.yaml -l Error
 ```
 
-25 of the 42 tests now fail. `data/flaws-applied.yaml` is the answer key: which flaw was
-planted in which rows, and which test catches it. [`scripts/flaws.yaml`](scripts/flaws.yaml)
+25 of the 42 tests now fail; 26 when the workbooks are older than a week, because the
+freshness test fails too. The script writes `data/flaws-applied.yaml`, the answer key: which
+flaw was planted in which rows, and which test catches it. [`scripts/flaws.yaml`](scripts/flaws.yaml)
 describes every flaw: a misspelt coverage type, a claim dated before its policy started, a
 column renamed by a typo, a policy number in lower case in one export only.
-
-To plant only some, name them: `python scripts/make_it_bad.py --only S1,V4`.
 
 ```
 python scripts/generate.py        # clean workbooks again, dated today
 ```
 
 `generate.py` dates everything relative to the day it runs, so after it the freshness test
-passes too.
+passes too. The flaws can be planted once; run `generate.py` before planting again. To plant
+only some, name them: `python scripts/make_it_bad.py --only S1,V4`.
+
+Both scripts rewrite the workbooks of your clone. `git checkout -- data` brings back the
+committed ones.
 
 ## Read more
 
