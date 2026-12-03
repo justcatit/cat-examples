@@ -1,0 +1,22 @@
+# The tests are rows of a table. The table here is in a DuckDB file so that the example needs
+# no server; a table of SQL Server, PostgreSQL or any database CAT has a provider for is read
+# the same way, and the query may be a view or a stored procedure that builds the list.
+#
+# The tests have the properties as columns: suite, name, description, data_source, query,
+# expectation, tags. CAT matches a column name to a property name written with spaces,
+# underscores or neither, in any case, so data_source is the property Data source.
+#
+# A relative path of DuckDB@1 is resolved against the folder CAT is started in, not against
+# this file: run it from this folder, as the README says.
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv
+
+Get list of tests from:
+- Name: Tests in the database
+  Provider: DuckDB@1
+  Connection string: DataSource=tests.duckdb;access_mode=READ_ONLY
+  Query: SELECT * FROM main.cat_test

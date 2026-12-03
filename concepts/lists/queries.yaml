@@ -1,0 +1,9 @@
+# Query definitions, shared by the tests that name them in Metadata.
+Queries:
+- Name: Tables of the shop
+  Data source: Shop
+  Query: |
+    SELECT table_name AS TABLE_NAME
+    FROM information_schema.tables
+    WHERE table_schema = 'Shop'
+    ORDER BY table_name

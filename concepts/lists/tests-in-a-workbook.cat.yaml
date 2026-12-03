@@ -1,0 +1,19 @@
+# The tests are rows of a worksheet. A colleague who knows the rules but does not write YAML
+# keeps them in Excel: one row per test, the property names in the header row.
+#
+# The data source is still defined here. The list gets only the tests.
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv
+
+# The workbook is read by Excel@2, which loads it into a throwaway in-memory database. The
+# query is DuckDB SQL over the worksheets, and a worksheet is a table named after it: the sheet
+# Tests is the table Tests.
+Get list of tests from:
+- Name: Tests of the business
+  Provider: Excel@2
+  Connection string: tests.xlsx
+  Query: SELECT * FROM Tests

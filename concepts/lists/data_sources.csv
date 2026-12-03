@@ -1,0 +1,2 @@
+Name,Provider,Technology,Connection string
+Shop,Csv@2,Csv,../../data/shop/*.csv
