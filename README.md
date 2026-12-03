@@ -59,3 +59,7 @@ or a pipeline needs the Enterprise plan. What each plan includes is on
 The project files are plain YAML, so an agent can read and write them like any other code.
 The [CAT skills](https://github.com/justcatit/cat-skills) teach it how to propose, write,
 run and diagnose tests; the examples here are what the result looks like.
+
+## Licence
+
+[MIT](LICENSE). Copy what you need into your own projects.
