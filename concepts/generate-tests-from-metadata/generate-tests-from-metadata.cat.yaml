@@ -1,0 +1,67 @@
+# One test written once, run for every table.
+#
+# A query lists the things to test (here: the tables). A test that names that query in its
+# `Metadata` property becomes a template: when the project opens, CAT makes one test per row
+# of the query and replaces %COLUMN_NAME% with that row's value, in every property.
+#
+# A new file in data/shop gets its tests without anybody editing this project.
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv
+
+Queries:
+# Every CSV file of the data source is a table; the engine's own catalog lists them.
+# The column names of this query are the placeholders the templates below may use.
+- Name: Tables of the shop
+  Data source: Shop
+  Query: |
+    SELECT table_name AS TABLE_NAME
+    FROM information_schema.tables
+    WHERE table_schema = 'Shop'
+    ORDER BY table_name
+
+# The same idea one level down: every column whose name ends with _id.
+- Name: Id columns of the shop
+  Data source: Shop
+  Query: |
+    SELECT table_name AS TABLE_NAME, column_name AS COLUMN_NAME
+    FROM information_schema.columns
+    WHERE table_schema = 'Shop' AND column_name LIKE '%\_id' ESCAPE '\'
+    ORDER BY table_name, ordinal_position
+
+Tests:
+# A template: five tables today, so five tests.
+- Suite: Smoke
+  Name: "%TABLE_NAME% has rows"
+  Description: The file %TABLE_NAME%.csv has no rows. It was delivered empty.
+  Data source: Shop
+  Query: SELECT * FROM "Shop"."%TABLE_NAME%" LIMIT 1
+  Expectation: set is not empty
+  Metadata: Tables of the shop
+  Tags: smoke
+
+# A second template, one test per id column: an id is never missing.
+- Suite: Completeness
+  Test case: "%TABLE_NAME%"
+  Name: "%TABLE_NAME%.%COLUMN_NAME% is filled"
+  Description: A row of %TABLE_NAME% has no %COLUMN_NAME%. Nothing can be joined to such a row.
+  Data source: Shop
+  Query: |
+    SELECT *
+    FROM "Shop"."%TABLE_NAME%"
+    WHERE "%COLUMN_NAME%" IS NULL
+  Expectation: set is empty
+  Metadata: Id columns of the shop
+  Tags: completeness
+
+# A test without `Metadata` is an ordinary test and stays one.
+- Suite: Smoke
+  Name: The shop has five tables
+  Description: The number of CSV files in data/shop changed. The templates above follow by themselves; this test is here so that somebody notices.
+  Data source: Shop
+  Query: SELECT table_name FROM information_schema.tables WHERE table_schema = 'Shop'
+  Expectation: set row count
+  Expected row count: 5
