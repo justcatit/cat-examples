@@ -11,7 +11,7 @@ Four complete GitLab CI/CD files that install CAT CLI in an Ubuntu container and
 ## Set up
 
 1. Put the files in a GitLab project: import `https://github.com/justcatit/cat-examples.git`, or copy `integrations/gitlab`, `data/shop` and `sample-projects/insurance` into a project of yours, with the same paths.
-2. In **Settings > CI/CD > Variables** add `CAT_VERSION`, for example `3.3.0` (pinned, so that upgrading CAT is one change here), and `CAT_LICENSE_KEY`, your Enterprise license key, masked.
+2. In **Settings > CI/CD > Variables** add `CAT_VERSION`, for example `3.3.0` (pinned, so that upgrading CAT is one change here), and `CAT_LICENSE_KEY`, your Enterprise license key, masked. GitLab masks a value only when it is one line without spaces, at least 8 characters long and, while **Expand variable reference** is on, made of letters, digits and `_ : @ - + . ~ = /` only.
 3. The runner has to be a Docker runner; the shared runners of GitLab.com are. Every file is a complete pipeline: copy the one you want to `.gitlab-ci.yml` at the root of the project, or include it from there:
 
 ```yaml
@@ -29,7 +29,7 @@ The key reaches CAT as the environment variable `CAT_LICENSE_KEY`, which every C
 | [`smoke-then-the-rest.gitlab-ci.yml`](smoke-then-the-rest.gitlab-ci.yml) | The tests tagged `smoke` first, the rest only when they passed. |
 | [`publish-results.gitlab-ci.yml`](publish-results.gitlab-ci.yml) | The project writes a JUnit report and GitLab shows it on the Tests tab of the pipeline. |
 | [`nightly.gitlab-ci.yml`](nightly.gitlab-ci.yml) | The plain run when a pipeline schedule starts it. GitLab keeps the schedule in its settings, not in the file. |
-| [`pipeline-tests.cat.yaml`](pipeline-tests.cat.yaml) | The small project the last three files run. |
+| [`pipeline-tests.cat.yaml`](pipeline-tests.cat.yaml) | The small project that `smoke-then-the-rest.gitlab-ci.yml` and `publish-results.gitlab-ci.yml` run. `run-after-load.gitlab-ci.yml` and `nightly.gitlab-ci.yml` run the insurance sample project. |
 
 ## Run it
 
@@ -66,7 +66,7 @@ and it is right to; see the [insurance sample project](../../sample-projects/ins
 - **The install is pinned and checked.** It downloads the Linux archive of `CAT_VERSION` from docs.justcat.it, checks its SHA256 hash against the file next to it and unpacks it into the user's home folder. No PowerShell is needed. The other ways to install are on [Installation](https://docs.justcat.it/reference/cat-cli/installation/).
 - **Two stages for "smoke first".** A stage starts only when every job of the stage before it succeeded.
 - **`artifacts: when: always`** keeps the report also when the job went red on a failed test, and `reports: junit:` hands it to GitLab.
-- **`rules` with `$CI_PIPELINE_SOURCE == "schedule"`** makes the job in `nightly.gitlab-ci.yml` run only when a schedule starts it. Create the schedule in **Build > Pipeline schedules**, with the interval `0 2 * * *` for every night at 2:00.
+- **`rules` with `$CI_PIPELINE_SOURCE`** decides what starts a job. In `run-after-load`, `smoke-then-the-rest` and `publish-results` the jobs run when the load's pipeline starts the pipeline with a `trigger` job (`pipeline`), when it is started with a trigger token (`trigger`) or the pipeline API (`api`), or by hand in **Build > Pipelines > New pipeline** (`web`), and not on a push. In `nightly.gitlab-ci.yml` the job runs only when a schedule starts it (`schedule`). Create the schedule in **Build > Pipeline schedules**, with the interval `0 2 * * *` for every night at 2:00.
 - **A pipeline run is an autonomous run** also when you start it by hand, which is why the Starter and Team plans refuse it.
 
 ## The project file

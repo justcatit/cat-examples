@@ -26,10 +26,20 @@ stages: [smoke, rest]
 
 smoke tests:
   stage: smoke
+  rules:   # started by the load's pipeline, a trigger token, the API or by hand; never by a push
+    - if: $CI_PIPELINE_SOURCE == "pipeline"
+    - if: $CI_PIPELINE_SOURCE == "trigger"
+    - if: $CI_PIPELINE_SOURCE == "api"
+    - if: $CI_PIPELINE_SOURCE == "web"
   script:
     - catcli run -p integrations/gitlab/pipeline-tests.cat.yaml -i smoke -n -l Error
 
 the rest of the tests:
   stage: rest
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "pipeline"
+    - if: $CI_PIPELINE_SOURCE == "trigger"
+    - if: $CI_PIPELINE_SOURCE == "api"
+    - if: $CI_PIPELINE_SOURCE == "web"
   script:
     - catcli run -p integrations/gitlab/pipeline-tests.cat.yaml -e smoke -n -l Error

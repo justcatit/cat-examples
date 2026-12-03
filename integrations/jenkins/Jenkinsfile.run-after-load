@@ -1,7 +1,8 @@
 // Runs the insurance sample project and goes red when a test does not pass: catcli run
 // exits with code 10 unless every test passed, and Jenkins fails a sh step that exits with
-// a non-zero code. To start it when the load job ends, set "Build after other projects are
-// built" in the job's settings, or call build('Load warehouse') from the load job.
+// a non-zero code. To start it when the load job ends, either add to this file
+//     triggers { upstream(upstreamProjects: 'Load warehouse', threshold: hudson.model.Result.SUCCESS) }
+// with the name of your load job, or end the load job with build(job: '<the name of this job>').
 pipeline {
     agent any   // a Linux node with curl and ICU; add a label here to choose the node
 

@@ -17,7 +17,7 @@ There is no guide for Airflow on the documentation site; the files are built fro
 3. Put this repository on the worker and point Airflow's DAGs folder at `integrations/airflow/dags`. When you copy the DAG files elsewhere, set `CAT_EXAMPLES` to the folder of this repository; set `CATCLI` to the full path of `catcli` when it is not on the `PATH`.
 4. To try a DAG without the scheduler: `airflow dags test cat_shop_tests 2026-12-03`.
 
-The DAGs import from `airflow.sdk`, which is Airflow 3. On Airflow 2 the imports differ: `DAG` and `task` come from `airflow` and `airflow.decorators`, and `BashOperator` from `airflow.operators.bash`.
+The DAGs import `DAG` and `task` from `airflow.sdk`, which is Airflow 3, and `BashOperator` from `airflow.providers.standard.operators.bash`, the package `apache-airflow-providers-standard`. On Airflow 2 the imports differ: `DAG` and `task` come from `airflow` and `airflow.decorators`, and `BashOperator` from `airflow.operators.bash`.
 
 ## The files
 

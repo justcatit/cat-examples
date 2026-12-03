@@ -16,6 +16,8 @@ A script that registers a scheduled task running a CAT project every night, and 
 4. Run the project by hand from that account once: `catcli run -p "C:\cat-examples\sample-projects\insurance\tests\insurance.cat.yaml"`. If it works there, it works in the task.
 5. In an elevated PowerShell register the task: `.\register-task.ps1 -Credential (Get-Credential)`. Or build it in **Task Scheduler > Create Task** by hand, with the settings in the table below.
 
+Windows PowerShell may refuse to run `register-task.ps1` because of its execution policy: the default is `Restricted` on Windows clients, which runs no script, and `RemoteSigned` on Windows Server, which refuses an unsigned script downloaded from the internet. If the repository came as a downloaded zip, unblock the scripts with `Get-ChildItem C:\cat-examples\integrations\windows-task-scheduler\*.ps1 | Unblock-File`; if the policy still refuses, allow scripts for this PowerShell window only with `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, which ends when the window closes. A policy set by Group Policy wins over both. The task itself starts `run-smoke-then-the-rest.ps1` with `-ExecutionPolicy Bypass`, which applies to that one PowerShell process. See [about_Execution_Policies](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_execution_policies?view=powershell-5.1).
+
 To remove the task again: `Unregister-ScheduledTask -TaskName 'CAT tests' -Confirm:$false`.
 
 ## The files
@@ -56,6 +58,7 @@ The script ends with exit code 10 because two of the six tests fail on purpose, 
 ## What to look at in the scripts
 
 - **`-ExecutionTimeLimit`** stops a run that hangs. One hour is a ceiling, not an estimate: set what suits your tests.
+- **`-ExecutionPolicy Bypass`** in the action that `-SmokeThenTheRest` registers lets the task's PowerShell run the unsigned script, for that process only.
 - **`-WorkingDirectory`** is the folder of the project file, the "Start in" box of the dialog.
 - **`exit $LASTEXITCODE`** at the end of the script is what makes the exit code of the second `catcli` the task's result; without it a script ends with `0` whatever happened.
 

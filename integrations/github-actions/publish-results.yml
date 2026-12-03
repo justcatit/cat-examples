@@ -1,6 +1,8 @@
 # Runs the project, which writes a JUnit report (see Output in pipeline-tests.cat.yaml), and
 # shows it as a check on the run. A third-party action publishes the report; the permissions
-# below are what it needs. The publish step has if: always(), because a red step otherwise
+# below are what it needs with comment_mode off (no pull request to comment on, since the
+# workflow starts by hand): checks: write, and contents: read and issues: read, which a
+# private repository needs. The publish step has if: always(), because a red step otherwise
 # skips what follows it.
 name: CAT tests with results
 
@@ -9,8 +11,8 @@ on:
 
 permissions:
   contents: read
+  issues: read
   checks: write
-  pull-requests: write
 
 jobs:
   cat:
@@ -18,7 +20,7 @@ jobs:
     env:
       CAT_VERSION: ${{ vars.CAT_VERSION }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install CAT CLI
         working-directory: ${{ runner.temp }}
@@ -45,3 +47,4 @@ jobs:
         uses: EnricoMi/publish-unit-test-result-action@v2
         with:
           files: integrations/github-actions/TestResults/*.xml
+          comment_mode: "off"

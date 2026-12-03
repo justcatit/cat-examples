@@ -19,12 +19,12 @@ fi
 PROJECT="integrations/cron/pipeline-tests.cat.yaml"
 
 cd "$CAT_EXAMPLES" || exit 1
-echo "$(date -Is) start"
+echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) start"
 "$CATCLI" run -p "$PROJECT" -i smoke -l Error
 code=$?
 if [ "$code" -eq 0 ]; then
     "$CATCLI" run -p "$PROJECT" -e smoke -l Error
     code=$?
 fi
-echo "$(date -Is) catcli exit code $code"
+echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) catcli exit code $code"
 exit $code

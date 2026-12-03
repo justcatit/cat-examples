@@ -2,7 +2,7 @@
 Registers a scheduled task that runs the insurance sample project every night, or, with
 -SmokeThenTheRest, the tests tagged smoke first and the rest only when they passed.
 
-Run it once, in an elevated PowerShell. The task runs as the account in -Credential, whether
+Run it once, in an elevated PowerShell (see the README for the execution policy). The task runs as the account in -Credential, whether
 or not that account is logged on; that account needs the license key (catcli instance
 --setLicenseKey, run as that account) and read access to the folder of this repository.
 
@@ -21,10 +21,12 @@ param(
 )
 
 if ($SmokeThenTheRest) {
-    # one action can only start one program, so a small script runs the two steps
+    # one action can only start one program, so a small script runs the two steps; the
+    # execution policy of Windows would otherwise refuse an unsigned script, so the task
+    # sets Bypass for its own PowerShell process only
     $script = Join-Path $Examples 'integrations\windows-task-scheduler\run-smoke-then-the-rest.ps1'
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' `
-        -Argument "-NoProfile -File `"$script`" -CatCli `"$CatCli`" -Examples `"$Examples`"" `
+        -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -CatCli `"$CatCli`" -Examples `"$Examples`"" `
         -WorkingDirectory $Examples
 }
 else {

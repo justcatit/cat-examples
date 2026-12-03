@@ -1,7 +1,7 @@
 # Runs the insurance sample project every night, also when nothing in the repository changed.
 
-# The schedule is in UTC. A schedule in the YAML file replaces any set in the pipeline's
-# settings in the web interface.
+# The schedule is in UTC. A schedule set in the pipeline's settings in the web interface
+# wins over this one: when the pipeline has both, only the one in the web interface runs.
 trigger: none
 schedules:
 - cron: "0 2 * * *"

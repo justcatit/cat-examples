@@ -22,8 +22,8 @@ if [ -r "$CAT_ENV_FILE" ]; then
 fi
 
 cd "$CAT_EXAMPLES" || exit 1
-echo "$(date -Is) start"
+echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) start"
 "$CATCLI" run -p sample-projects/insurance/tests/insurance.cat.yaml -l Error
 code=$?
-echo "$(date -Is) catcli exit code $code"
+echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) catcli exit code $code"
 exit $code

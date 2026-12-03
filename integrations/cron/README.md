@@ -55,15 +55,16 @@ The second script ends with exit code 10 because two of the six tests fail on pu
 The log of a run, shortened to the lines the script adds and the totals:
 
 ```
-2026-12-03T15:46:06+00:00 start
+2026-12-03T16:05:06Z start
 😺 passed: 42     😿 failed: 0     🙀 error: 0     🐱 inconclusive: 0
-2026-12-03T15:46:10+00:00 catcli exit code 0
+2026-12-03T16:05:09Z catcli exit code 0
 ```
 
 ## What to look at in the scripts
 
 - **Everything the run needs is in the script.** cron starts a job with no profile and, usually, a `PATH` of `/usr/bin:/bin`, so the scripts name `catcli` with its full path (`CATCLI` changes it), read the key from a file, and change into the repository's folder themselves.
 - **The key file is optional.** Without it the scripts use the key CAT stored for the user.
+- **The time stamps are in UTC**, written with `date -u` and a format of the POSIX `date`, so the scripts do not depend on the `date` of one system.
 - **The crontab line redirects the output** to a log with `>> ... 2>&1`; without it cron mails the output or drops it.
 - **The second script stops after the first `catcli`** when it did not exit with `0`, and ends with that exit code.
 

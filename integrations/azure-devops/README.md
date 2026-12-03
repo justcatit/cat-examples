@@ -24,7 +24,7 @@ The key reaches CAT as the environment variable `CAT_LICENSE_KEY`, which every C
 | [`smoke-then-the-rest.yml`](smoke-then-the-rest.yml) | The tests tagged `smoke` first, the rest only when they passed. |
 | [`publish-results.yml`](publish-results.yml) | The project writes a TRX report and the pipeline publishes it, so that the run has a Tests tab with a line per test. |
 | [`nightly.yml`](nightly.yml) | The plain run on a schedule, every night at 2:00 UTC. |
-| [`pipeline-tests.cat.yaml`](pipeline-tests.cat.yaml) | The small project the last three files run. |
+| [`pipeline-tests.cat.yaml`](pipeline-tests.cat.yaml) | The small project that `smoke-then-the-rest.yml` and `publish-results.yml` run. `run-after-load.yml` and `nightly.yml` run the insurance sample project. |
 
 ## Run it
 
@@ -60,7 +60,7 @@ and it is right to; see the [insurance sample project](../../sample-projects/ins
 - **The install is pinned and checked.** The step downloads the Linux archive of `CAT_VERSION` from docs.justcat.it, checks its SHA256 hash against the file next to it, unpacks it into the user's home folder and puts the folder on the `PATH` of the next steps with `##vso[task.prependpath]`. No administrator rights and no PowerShell are needed. The other ways to install are on [Installation](https://docs.justcat.it/reference/cat-cli/installation/).
 - **The key is mapped on the step that runs the tests**, not on the whole job.
 - **`condition: always()` on the publish step** is what makes it run after a red `catcli` step; without it Azure DevOps skips every step after a failure. `testResultsFormat: VSTest` is the setting for TRX files.
-- **`schedules`** in `nightly.yml` is in UTC, and `always: true` runs the pipeline also when the repository did not change. A schedule written in the YAML file replaces any schedule set in the pipeline's settings in the web interface.
+- **`schedules`** in `nightly.yml` is in UTC, and `always: true` runs the pipeline also when the repository did not change. A schedule set in the pipeline's settings in the web interface wins over the one in the YAML file: when the pipeline has both, only the one in the web interface runs, so delete it there for this one to count.
 - **A pipeline run is an autonomous run** also when you start it by hand, which is why the Starter and Team plans refuse it.
 
 ## The project file

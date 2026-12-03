@@ -11,8 +11,8 @@ Two T-SQL scripts that create a SQL Server Agent job running a CAT project every
 ## Set up
 
 1. Install CAT CLI on the server: [Installation](https://docs.justcat.it/reference/cat-cli/installation/). Pin the version and upgrade it the way you upgrade anything else there.
-2. Put this repository on the server, for example in `C:\cat-examples`, and change the paths in `@command` if yours differ.
-3. The step runs as the SQL Server Agent service account, or as a proxy account. Run `catcli instance --setLicenseKey "<your key>"` **as that account**: the key, like the environment variables a project file reads, belongs to one user. How the key works is on [Apply a license key](https://docs.justcat.it/how-to-guides/licensing-and-admin/apply-license-key/).
+2. Put this repository on the server, for example in `C:\cat-examples`, and change the paths in `@command` and `@output_file_name` if yours differ.
+3. The step runs as the SQL Server Agent service account, or as a proxy account. Run `catcli instance --setLicenseKey "<your key>"` **as that account**: the key, like the environment variables a project file reads, belongs to one user. How the key works is on [Apply a license key](https://docs.justcat.it/how-to-guides/licensing-and-admin/apply-license-key/). The default service account, `NT SERVICE\SQLSERVERAGENT`, is a virtual account without a password, so nobody can log on as it to run that command. Two ways work: a proxy, a credential for a Windows account you can log on as, granted the CmdExec subsystem and named in `@proxy_name` of the step; or that kind of account as the Agent's service account, set in SQL Server Configuration Manager. Log on as that account, or start a command prompt as it with `runas /user:<domain>\<account> cmd`, and run the command there.
 4. Run the script on the server, in SSMS or with `sqlcmd -i create-job.sql`. It creates the job in `msdb`. To remove it: `EXEC msdb.dbo.sp_delete_job @job_name = N'CAT tests';`.
 
 ## The files
@@ -29,7 +29,7 @@ Two T-SQL scripts that create a SQL Server Agent job running a CAT project every
 
 `catcli run` exits with `0` when every selected test passed and with `10` when one did not (it also exits with `10` when no test was selected); other codes mean the run itself did not complete, for example `8` for a license key CAT cannot use. The list is on [the CLI introduction](https://docs.justcat.it/reference/cat-cli/introduction/#exit-codes).
 
-The step type is **Operating system (CmdExec)**, not PowerShell: the Agent's own PowerShell step runs Windows PowerShell, and CAT CLI is a program, which CmdExec starts the way a command prompt does. CmdExec fails a step on any exit code other than 0 (`@cmdexec_success_code = 0`), so `catcli run` exiting with `10` on a failed test fails the step, and `@on_fail_action = 2` fails the job. The job history shows the step's output. The Agent has no test report; for results in a table on the same server see [Database outputs](https://docs.justcat.it/reference/outputs/database-outputs/). A run by the Agent is an autonomous run for CAT, which is why the key is needed.
+The step type is **Operating system (CmdExec)**, not PowerShell: the Agent's own PowerShell step runs Windows PowerShell, and CAT CLI is a program, which CmdExec starts the way a command prompt does. CmdExec fails a step on any exit code other than 0 (`@cmdexec_success_code = 0`), so `catcli run` exiting with `10` on a failed test fails the step, and `@on_fail_action = 2` fails the job. The job history keeps at most 4000 characters of a step's message, which cuts a long run short, so each step also writes its whole output to the file in `@output_file_name` (the account the step runs as needs write access to it, and only a member of the `sysadmin` role can set a step to write its output to a file). The Agent has no test report; for results in a table on the same server see [Database outputs](https://docs.justcat.it/reference/outputs/database-outputs/). A run by the Agent is an autonomous run for CAT, which is why the key is needed.
 
 With the data of this repository, as of 3 December 2026. Totals copied from real runs of the same commands.
 
@@ -45,6 +45,7 @@ So the second job fails in its second step, because two of the six tests fail on
 
 - **`@on_success_action = 3`** on the first step means "go to the next step", `1` means "quit the job reporting success" and `2` "quit the job reporting failure". That is how the rest runs only after the smoke tests passed.
 - **`@active_start_time = 021500`** is a time written as `hhmmss`, and `@freq_type = 4` means daily.
+- **`@output_file_name`** is the file with the step's whole output; `@flags = 2` on the second step appends to it instead of overwriting.
 - **`sp_add_jobserver`** attaches the job to this server; without it the job exists and never runs.
 
 ## The project file

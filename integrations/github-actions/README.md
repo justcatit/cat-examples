@@ -25,8 +25,8 @@ The key reaches CAT as the environment variable `CAT_LICENSE_KEY`, which every C
 | [`run-after-load.yml`](run-after-load.yml) | The plain run: the insurance sample project, red or green from CAT CLI's exit code. By hand, or when the workflow named `Load warehouse` has ended successfully. |
 | [`smoke-then-the-rest.yml`](smoke-then-the-rest.yml) | The tests tagged `smoke` first, the rest only when they passed. |
 | [`publish-results.yml`](publish-results.yml) | The project writes a JUnit report and a third-party action shows it as a check on the run, with a line per test. |
-| [`nightly.yml`](nightly.yml) | The plain run on a schedule, every night at 2:00 UTC. |
-| [`pipeline-tests.cat.yaml`](pipeline-tests.cat.yaml) | The small project the last two workflows run. |
+| [`nightly.yml`](nightly.yml) | The plain run on a schedule, every night at 2:00 UTC, or at 2:00 in a time zone you set. |
+| [`pipeline-tests.cat.yaml`](pipeline-tests.cat.yaml) | The small project that `smoke-then-the-rest.yml` and `publish-results.yml` run. `run-after-load.yml` and `nightly.yml` run the insurance sample project. |
 
 ## Run it
 
@@ -61,9 +61,9 @@ and it is right to; see the [insurance sample project](../../sample-projects/ins
 
 - **The install is pinned and checked.** The step downloads the Linux archive of `CAT_VERSION` from docs.justcat.it, checks its SHA256 hash against the file next to it, unpacks it into the user's home folder and appends the folder to `$GITHUB_PATH`, which puts it on the `PATH` of the next steps. No `sudo` and no PowerShell are needed. The other ways to install are on [Installation](https://docs.justcat.it/reference/cat-cli/installation/).
 - **The key is mapped on the step that runs the tests**, not on the whole job.
-- **`if: always()` on the publish step** is what makes it run after a red `catcli` step; without it GitHub skips every step after a failure. The `permissions` block gives the workflow what that action needs to create a check; the other workflows ask for read access only.
+- **`if: always()` on the publish step** is what makes it run after a red `catcli` step; without it GitHub skips every step after a failure. The `permissions` block gives the workflow what [that action's README](https://github.com/EnricoMi/publish-unit-test-result-action#permissions) asks for: `checks: write` to create the check, and `contents: read` and `issues: read`, which it needs in a private repository. `comment_mode: "off"` tells it not to comment on a pull request, which a workflow started by hand does not have, so `pull-requests: write` is not needed. The other workflows ask for read access only.
 - **`workflow_run`** in `run-after-load.yml` starts the workflow when another one ends. The `if:` on the job keeps it from running after a load that failed.
-- **`schedule`** in `nightly.yml` is in UTC, and GitHub runs scheduled workflows only from the default branch.
+- **`schedule`** in `nightly.yml` is in UTC; a `timezone` key next to `cron`, with an IANA time zone such as `Europe/London`, makes it the time of that zone instead, and the file shows it commented out. GitHub runs scheduled workflows only from the default branch. In a public repository it turns them off by itself after 60 days without activity in the repository, and in a fork of a public repository they are off until you enable them in the fork's **Actions** tab; [Disabling and enabling a workflow](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows) says how to turn one back on.
 - **A workflow run is an autonomous run** also when you start it by hand, which is why the Starter and Team plans refuse it.
 
 ## The project file

@@ -1,5 +1,6 @@
 // Runs the insurance sample project every night. H spreads the start over the hour so that
-// jobs do not all start at once: this one starts some time between 2:00 and 2:59.
+// jobs do not all start at once: this one starts some time between 2:00 and 2:59, in the
+// time zone of the Jenkins controller.
 pipeline {
     agent any   // a Linux node with curl and ICU; add a label here to choose the node
 

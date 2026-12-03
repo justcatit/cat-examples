@@ -21,11 +21,11 @@ The key reaches CAT as the environment variable `CAT_LICENSE_KEY`, which every C
 
 | File | What it does |
 |---|---|
-| [`Jenkinsfile.run-after-load`](Jenkinsfile.run-after-load) | The plain run: the insurance sample project, red or green from CAT CLI's exit code. A comment says how to start it when the load job ends. |
+| [`Jenkinsfile.run-after-load`](Jenkinsfile.run-after-load) | The plain run: the insurance sample project, red or green from CAT CLI's exit code. A comment says how to start it when the load job ends: an `upstream` trigger in this file, or a `build` step that names this job at the end of the load job. |
 | [`Jenkinsfile.smoke-then-the-rest`](Jenkinsfile.smoke-then-the-rest) | The tests tagged `smoke` first, the rest only when they passed. |
 | [`Jenkinsfile.publish-results`](Jenkinsfile.publish-results) | The project writes a JUnit report and the JUnit plugin shows it on the build's test page. |
-| [`Jenkinsfile.nightly`](Jenkinsfile.nightly) | The plain run on a schedule, every night between 2:00 and 2:59. |
-| [`pipeline-tests.cat.yaml`](pipeline-tests.cat.yaml) | The small project the last two files run. |
+| [`Jenkinsfile.nightly`](Jenkinsfile.nightly) | The plain run on a schedule, every night between 2:00 and 2:59, the controller's time. |
+| [`pipeline-tests.cat.yaml`](pipeline-tests.cat.yaml) | The small project that `Jenkinsfile.smoke-then-the-rest` and `Jenkinsfile.publish-results` run. `Jenkinsfile.run-after-load` and `Jenkinsfile.nightly` run the insurance sample project. |
 
 ## Run it
 
@@ -60,7 +60,7 @@ and it is right to; see the [insurance sample project](../../sample-projects/ins
 
 - **The install is pinned and checked.** The first stage downloads the Linux archive of `CAT_VERSION` from docs.justcat.it into a temporary folder, checks its SHA256 hash against the file next to it and unpacks it into the user's home folder. Every `sh` step is a new shell, so the stages that run `catcli` put that folder on the `PATH` again. No PowerShell is needed. The other ways to install are on [Installation](https://docs.justcat.it/reference/cat-cli/installation/).
 - **`post { always { junit ... } }`** runs after the stage whether or not it went red. The JUnit plugin then marks the build unstable on failed tests; the stage itself has already failed the build because `catcli` exited with `10`, so the build ends red.
-- **`cron('H 2 * * *')`** in `Jenkinsfile.nightly` is Jenkins' own schedule syntax: `H` picks a minute for this job so that jobs do not all start at once. Jenkins registers the trigger when the job has run once.
+- **`cron('H 2 * * *')`** in `Jenkinsfile.nightly` is Jenkins' own schedule syntax: `H` picks a minute for this job so that jobs do not all start at once. The hours are in the time zone of the Jenkins controller; a first line `TZ=` with a time zone ID, for example `TZ=Europe/London`, in the same string sets another. Jenkins registers the trigger when the job has run once.
 - **A Jenkins run is an autonomous run** also when you start it by hand, which is why the Starter and Team plans refuse it.
 
 ## The project file
