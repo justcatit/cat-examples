@@ -123,6 +123,12 @@ requests, the customers as sent to an analytics agency, and the retention period
 - **`Suite`, `Test case` and `Name`** make the full name of a test,
   `[Personal data].[Erasure].[No erased customer is left in any file]`, which is what the
   run prints. `Test case` is optional; the retention tests have none.
+- **`Provider` and `Technology`** are in every data source. The provider is how CAT
+  connects: here [`Csv@2`](https://docs.justcat.it/reference/data-sources/providers/csv-2/), which loads CSV files into an
+  in-memory DuckDB database, so the queries are DuckDB SQL. The number after `@` is the
+  provider's version ([why providers have versions](https://docs.justcat.it/reference/data-sources/providers/introduction/#versions)).
+  `Technology` is only the name CAT Studio shows for the data source; a run does not read
+  it ([Technologies](https://docs.justcat.it/reference/data-sources/technologies/)).
 
 ## Read more
 

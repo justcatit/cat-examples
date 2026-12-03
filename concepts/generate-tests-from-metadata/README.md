@@ -82,6 +82,12 @@ catcli show -p generate-tests-from-metadata.cat.yaml --tests
 - **The metadata query can read anything**: the engine's catalog as here, a list of tables
   kept in a workbook, a table of customers or contracts. Whatever a query can list can
   become one test each.
+- **`Provider` and `Technology`** are in every data source. The provider is how CAT
+  connects: here [`Csv@2`](https://docs.justcat.it/reference/data-sources/providers/csv-2/), which loads CSV files into an
+  in-memory DuckDB database, so the queries are DuckDB SQL. The number after `@` is the
+  provider's version ([why providers have versions](https://docs.justcat.it/reference/data-sources/providers/introduction/#versions)).
+  `Technology` is only the name CAT Studio shows for the data source; a run does not read
+  it ([Technologies](https://docs.justcat.it/reference/data-sources/technologies/)).
 
 ## Read more
 
