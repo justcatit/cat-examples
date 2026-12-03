@@ -1,0 +1,32 @@
+# The orders tests of the shop. The data source Shop is defined in several-files.cat.yaml.
+
+Tests:
+- Suite: Orders
+  Order: 1
+  Name: The shop has orders
+  Description: The orders file has no rows. The load delivered an empty file.
+  Data source: Shop
+  Query: |
+    SELECT 1 FROM "Shop"."orders" LIMIT 1
+  Expectation: set is not empty
+  Tags: owner-sales, priority-high, after-load
+
+- Suite: Orders
+  Order: 2
+  Name: No order total is negative
+  Description: An order has a negative total. Every sum of revenue built on this file is too low.
+  Data source: Shop
+  Query: |
+    SELECT order_id, total FROM "Shop"."orders" WHERE total < 0
+  Expectation: set is empty
+  Tags: owner-sales, priority-high, nightly
+
+- Suite: Orders
+  Order: 3
+  Name: No order is dated before 2026
+  Description: An order is dated before 1 January 2026, the first day of the data. Its date or its year was typed wrongly.
+  Data source: Shop
+  Query: |
+    SELECT order_id, order_date FROM "Shop"."orders" WHERE order_date < DATE '2026-01-01'
+  Expectation: set is empty
+  Tags: owner-sales, priority-low, nightly

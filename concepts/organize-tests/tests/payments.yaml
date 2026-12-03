@@ -1,0 +1,32 @@
+# The payments tests of the shop. The data source Shop is defined in several-files.cat.yaml.
+
+Tests:
+- Suite: Payments
+  Order: 1
+  Name: Every payment is positive
+  Description: A payment is zero or negative. Refunds are not booked in this file.
+  Data source: Shop
+  Query: |
+    SELECT payment_id, amount FROM "Shop"."payments" WHERE amount <= 0
+  Expectation: set is empty
+  Tags: owner-finance, priority-high, after-load
+
+- Suite: Payments
+  Order: 2
+  Name: Every payment method is a known one
+  Description: A payment has a method that is not on the list. The finance report groups by method and would show a group nobody expects.
+  Data source: Shop
+  Query: |
+    SELECT payment_id, method FROM "Shop"."payments" WHERE method NOT IN ('bank transfer', 'card', 'cash on delivery')
+  Expectation: set is empty
+  Tags: owner-finance, priority-low, nightly
+
+- Suite: Payments
+  Order: 3
+  Name: A payment id appears once
+  Description: The same payment id is in the file more than once. Every sum built on this file is too high.
+  Data source: Shop
+  Query: |
+    SELECT payment_id, count(*) AS times FROM "Shop"."payments" GROUP BY payment_id HAVING count(*) > 1
+  Expectation: set is empty
+  Tags: owner-finance, priority-high, nightly

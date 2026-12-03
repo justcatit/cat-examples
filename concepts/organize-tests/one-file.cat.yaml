@@ -1,0 +1,108 @@
+# Every test in the project file: the way to start, and enough for a small project.
+# several-files.cat.yaml holds the same nine tests split over three files.
+#
+# Three things in each test are for organizing:
+#   Suite, Order, Name   together they make the full name the run prints, [Orders].[1].[The shop has orders]
+#   Tags                 plain words to run a part of the tests with -i (include) and -e (exclude)
+# The tags here say who owns the rule (owner-*), how much it matters (priority-*) and when it
+# runs (nightly, after-load).
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv
+
+Tests:
+#---------------------------Orders---------------------------#
+- Suite: Orders
+  Order: 1
+  Name: The shop has orders
+  Description: The orders file has no rows. The load delivered an empty file.
+  Data source: Shop
+  Query: |
+    SELECT 1 FROM "Shop"."orders" LIMIT 1
+  Expectation: set is not empty
+  Tags: owner-sales, priority-high, after-load
+
+- Suite: Orders
+  Order: 2
+  Name: No order total is negative
+  Description: An order has a negative total. Every sum of revenue built on this file is too low.
+  Data source: Shop
+  Query: |
+    SELECT order_id, total FROM "Shop"."orders" WHERE total < 0
+  Expectation: set is empty
+  Tags: owner-sales, priority-high, nightly
+
+- Suite: Orders
+  Order: 3
+  Name: No order is dated before 2026
+  Description: An order is dated before 1 January 2026, the first day of the data. Its date or its year was typed wrongly.
+  Data source: Shop
+  Query: |
+    SELECT order_id, order_date FROM "Shop"."orders" WHERE order_date < DATE '2026-01-01'
+  Expectation: set is empty
+  Tags: owner-sales, priority-low, nightly
+
+#-------------------------Customers--------------------------#
+- Suite: Customers
+  Order: 1
+  Name: Every customer has a name
+  Description: A customer has no name. Nobody can be greeted in the order confirmation.
+  Data source: Shop
+  Query: |
+    SELECT customer_id FROM "Shop"."customers" WHERE name IS NULL OR trim(name) = ''
+  Expectation: set is empty
+  Tags: owner-sales, priority-high, after-load
+
+- Suite: Customers
+  Order: 2
+  Name: Every customer has a country
+  Description: A customer has no country, so the shipping and the tax cannot be decided.
+  Data source: Shop
+  Query: |
+    SELECT customer_id, name FROM "Shop"."customers" WHERE country IS NULL
+  Expectation: set is empty
+  Tags: owner-sales, priority-low, nightly
+
+- Suite: Customers
+  Order: 3
+  Name: Every country is one the shop ships to
+  Description: A customer lives in a country the shop does not ship to.
+  Data source: Shop
+  Query: |
+    SELECT customer_id, country FROM "Shop"."customers" WHERE country NOT IN ('AT', 'CZ', 'DE', 'NL', 'PL', 'SK')
+  Expectation: set is empty
+  Tags: owner-sales, priority-low, nightly
+
+#--------------------------Payments--------------------------#
+- Suite: Payments
+  Order: 1
+  Name: Every payment is positive
+  Description: A payment is zero or negative. Refunds are not booked in this file.
+  Data source: Shop
+  Query: |
+    SELECT payment_id, amount FROM "Shop"."payments" WHERE amount <= 0
+  Expectation: set is empty
+  Tags: owner-finance, priority-high, after-load
+
+- Suite: Payments
+  Order: 2
+  Name: Every payment method is a known one
+  Description: A payment has a method that is not on the list. The finance report groups by method and would show a group nobody expects.
+  Data source: Shop
+  Query: |
+    SELECT payment_id, method FROM "Shop"."payments" WHERE method NOT IN ('bank transfer', 'card', 'cash on delivery')
+  Expectation: set is empty
+  Tags: owner-finance, priority-low, nightly
+
+- Suite: Payments
+  Order: 3
+  Name: A payment id appears once
+  Description: The same payment id is in the file more than once. Every sum built on this file is too high.
+  Data source: Shop
+  Query: |
+    SELECT payment_id, count(*) AS times FROM "Shop"."payments" GROUP BY payment_id HAVING count(*) > 1
+  Expectation: set is empty
+  Tags: owner-finance, priority-high, nightly

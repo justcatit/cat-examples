@@ -1,0 +1,32 @@
+# The customers tests of the shop. The data source Shop is defined in several-files.cat.yaml.
+
+Tests:
+- Suite: Customers
+  Order: 1
+  Name: Every customer has a name
+  Description: A customer has no name. Nobody can be greeted in the order confirmation.
+  Data source: Shop
+  Query: |
+    SELECT customer_id FROM "Shop"."customers" WHERE name IS NULL OR trim(name) = ''
+  Expectation: set is empty
+  Tags: owner-sales, priority-high, after-load
+
+- Suite: Customers
+  Order: 2
+  Name: Every customer has a country
+  Description: A customer has no country, so the shipping and the tax cannot be decided.
+  Data source: Shop
+  Query: |
+    SELECT customer_id, name FROM "Shop"."customers" WHERE country IS NULL
+  Expectation: set is empty
+  Tags: owner-sales, priority-low, nightly
+
+- Suite: Customers
+  Order: 3
+  Name: Every country is one the shop ships to
+  Description: A customer lives in a country the shop does not ship to.
+  Data source: Shop
+  Query: |
+    SELECT customer_id, country FROM "Shop"."customers" WHERE country NOT IN ('AT', 'CZ', 'DE', 'NL', 'PL', 'SK')
+  Expectation: set is empty
+  Tags: owner-sales, priority-low, nightly
