@@ -1,5 +1,5 @@
 # The folder of the data comes from the variable SHOP_DATA. There is no default: the project
-# opens only when the variable is set, because without it the path is the text
+# opens without the variable, but a run stops, because the path is then the text
 # '%SHOP_DATA%/*.csv', and no such folder exists.
 #
 # The connection string is in quotes, because a plain YAML value must not start with a percent

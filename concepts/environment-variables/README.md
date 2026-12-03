@@ -26,7 +26,8 @@ The rules, in short. Everything is on
 - `%NAME%` is replaced wherever a value is read: in a connection string, in a query, in a name,
   in a path. A key, the word before the colon, is never replaced.
 - It is replaced **only when a variable of that name exists**. When it does not, the text
-  stays as it is, and CAT says nothing. That is why `LIKE '%SMITH%'` in a query is safe, and why a
+  stays as it is, and CAT says nothing. That is why `LIKE '%SMITH%'` in a query is left alone as long as no variable is called
+  `SMITH` (`LIKE '%PATH%'` would be replaced, and there is no escape), and why a
   misspelled name reaches the provider with its percent signs.
 - A plain YAML value must not start with a percent sign. Put it in quotes.
 - On Windows a variable name is not case-sensitive; on Linux and macOS it is.
@@ -117,7 +118,7 @@ in PowerShell `$Env:SHOP_DATA = '../../data/shop'` first. One test, and it passe
 😺 passed: 1     😿 failed: 0     🙀 error: 0     🐱 inconclusive: 0
 ```
 
-The value is a path, and a relative path is resolved like any other, against the folder of the project file.
+The value is a path, and for `Csv@2` a relative path is resolved against the folder of the project file.
 Without the variable the project opens, `catcli show -p data-folder.cat.yaml` is fine, because
 nothing reads the files yet. The run stops with exit code 1 and, after a long stack trace, this message:
 

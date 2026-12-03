@@ -7,8 +7,8 @@
 #   the verdict      the grid in Studio, the exit code of catcli in a pipeline
 #
 # There is no Output on purpose. A project with an output does not open on the Starter plan,
-# and this one is meant to open on any. A pipeline that wants a report file asks for it in
-# the project it keeps for the pipeline; see the README.
+# and this one is meant to open on any. A team on a plan with outputs adds one when its
+# pipeline wants a report file; see the README.
 
 Data sources:
 - Name: Shop

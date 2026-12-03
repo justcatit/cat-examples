@@ -19,7 +19,8 @@ catcli run -p shop-checks.cat.yaml -l Error
 
 One of the three tests fails, on purpose: customer 42 of the shop has no e-mail address.
 `-p` names the project file; `-l Error` makes a test that did not pass print its rows.
-`catcli` exits with code 10 now, because a test did not pass. That code is what a pipeline
+`catcli` exits with code 10 now, because not every test passed (a test that ends with an
+error, or a selection that matches no test, gives 10 as well). That code is what a pipeline
 reads.
 
 The data source of [`shop-checks.cat.yaml`](shop-checks.cat.yaml) has `Provider: Csv@2`, which is what
@@ -44,9 +45,9 @@ and `Technology: Csv`, which is only the label CAT Studio shows for the data sou
 ## In CAT Studio
 
 Open the file: **Open project** on the page that Studio shows when no project is open, and
-pick `shop-checks.cat.yaml`. The tests are listed; **Run All** (F9) runs them. The test
-tab of a test holds the result of its last run, the message of a test that did not pass
-among it. On the Starter plan every test
+pick `shop-checks.cat.yaml`. The tests are listed; **Run All** (F9) runs them. The tab of a
+test holds the result of its last run, with the message when the test did not pass. On the
+Starter plan every test
 that passes or fails costs one of the 500 checks of the day. Studio is a Windows application;
 the project is the same file you run with `catcli` on Linux. See
 [CAT Studio](https://docs.justcat.it/reference/cat-studio/introduction/),
@@ -88,15 +89,14 @@ with another non-zero code. To keep the exit code `0` whatever the results, as C
 before 3.0, there is `--exitCode run`. Both on [run](https://docs.justcat.it/reference/cat-cli/run/).
 
 Where the platform shows a list of tests and not only a red step, the project asks for a report
-file, `Output: junit` or `Output: trx`. That line is not in this file on purpose: a project with any
+file: an `Output` of the format `junit` or `trx`. It is not in this file on purpose: a project with any
 output does not open on the Starter plan, so the file would be useless to a person who starts
-on it. A team on the Enterprise plan can add the line, and then a person on the Starter plan
+on it. A team on the Enterprise plan can add it, and then a person on the Starter plan
 cannot open the file; see [outputs](../outputs/). Every guide has the details:
 [Azure DevOps](https://docs.justcat.it/how-to-guides/pipelines-and-schedulers/cat-in-azure-devops-pipelines/),
 [GitHub Actions](https://docs.justcat.it/how-to-guides/pipelines-and-schedulers/cat-in-github-actions/),
 [GitLab](https://docs.justcat.it/how-to-guides/pipelines-and-schedulers/cat-in-gitlab/),
 [Jenkins](https://docs.justcat.it/how-to-guides/pipelines-and-schedulers/cat-in-jenkins/).
-The `integrations/` folder of this repository has pipelines for particular platforms.
 
 ## The secrets
 

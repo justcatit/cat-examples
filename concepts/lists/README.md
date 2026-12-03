@@ -115,4 +115,4 @@ not need it; it is here to show what is in them.
 - [Lists](https://docs.justcat.it/reference/project-file/lists/)
 - [Organize a growing test base](https://docs.justcat.it/how-to-guides/organize-and-run-tests/organize-test-definitions/)
 - [Organize tests](../organize-tests/): several YAML files of tests, tags and running a part.
-- [Environment variables](../environment-variables/): a connection string of a list that is not in the file.
+- [Environment variables](../environment-variables/): values kept out of the file; they work in a list's connection string too.

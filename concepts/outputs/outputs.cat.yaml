@@ -2,8 +2,8 @@
 # history of every run.
 #
 # Outputs need the Team or Enterprise plan. On the Starter plan CAT refuses to open a project
-# that has any, which is why this example does not run there, and why the other examples have
-# the section commented out.
+# that has any, which is why this example does not run there, and why the other examples of the
+# repository have no output, or have it commented out.
 #
 # Run it from this folder: the DuckDB file of the history is named relative to the folder CAT
 # is started in, not to this file.

@@ -1,7 +1,7 @@
 # Concept: the five expectations
 
 Every test in CAT ends with an expectation, a statement about what the query returns. There
-are five, and each answers one question. A rule that none of them states is written as a
+are five (the last one can be written in either direction), and each answers one question. A rule that none of them states is written as a
 query that returns the rows breaking it, and tested with the first one.
 
 **Runs after a clone:** yes. Nine of the eighteen tests fail, on purpose: each expectation
@@ -114,7 +114,7 @@ Two queries, one on each side, and CAT compares what comes back. The second set 
 into the test: `EnteredData` is a data source that every project has, and the query is a
 header line and the rows, see [entered data](https://docs.justcat.it/reference/tests/entered-data/).
 
-Two properties make the comparison work. `Sort data: true` makes CAT sort both sets itself;
+Two properties help the comparison. `Sort data: true` makes CAT sort both sets itself;
 without it both queries need an `ORDER BY`. `Key` names the column that identifies a row, so
 CAT can tell a row that is missing from a row that differs. See
 [order and key](https://docs.justcat.it/reference/tests/order-and-key/). The message:
@@ -133,7 +133,8 @@ The sets do NOT match. 1 difference found.
 The scan was not complete. There may be also other errors. Raise MaximumErrorsLogged setting if necessary.
 ```
 
-A `!` in column `(1)` marks a row found in the first set only, a `!` in column `(2)` a row
+The last line is there because the test collects one difference, the default, and stops;
+`Maximum errors logged` raises that, as the next test does. A `!` in column `(1)` marks a row found in the first set only, a `!` in column `(2)` a row
 found in the second only. A key column has its name in brackets. More in
 [sets match](https://docs.justcat.it/reference/tests/expectations/sets-match/).
 

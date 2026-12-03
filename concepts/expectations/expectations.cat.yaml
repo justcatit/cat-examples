@@ -75,7 +75,7 @@ Tests:
 
 - Suite: Set row count
   Name: The shop has customers in five countries
-  Description: The shop has customers in more or fewer countries than the five it ships to.
+  Description: The shop has customers in more or fewer countries than the five this test expects. (The shop ships to six; the test is written to fail.)
   Data source: Shop
   Query: SELECT DISTINCT country FROM "Shop"."customers"
   Expectation: set row count

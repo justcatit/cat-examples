@@ -6,7 +6,7 @@ whole definition that produced it, so the output can be read without the project
 files for people and tools, and as a table that keeps the history of every run.
 
 **Needs the Team or Enterprise plan.** On the Starter plan CAT refuses to open a project
-that has an output, so the other examples of this repository have it commented out. The
+that has an output, so the other examples of this repository have no output, or have it commented out. The
 example was run here with an Enterprise key, not as a Team user. What each plan includes:
 [compare plans](https://docs.justcat.it/compare-plans/).
 
@@ -160,7 +160,8 @@ lines are left out.) More queries, a dashboard and an alert are on
 The history can be tested like any other data. [`history.cat.yaml`](history.cat.yaml) has a
 `DuckDB@1` data source on the file, opened with `access_mode=READ_ONLY` so that a test cannot
 change it, and two tests that expect no row to break a rule about the past. It has no output,
-so it runs on any plan, after the two runs above and from this folder:
+so it opens on any plan; it needs the history file that the two runs above wrote, and runs
+from this folder:
 
 ```
 catcli run -p history.cat.yaml -l Error
@@ -179,6 +180,8 @@ Both fail. "The last run is not worse than the one before" shows the two runs:
 │12/03/2026 15:43:42 │3               │12/03/2026 15:43:34 │2                   │
 └────────────────────┴────────────────┴────────────────────┴────────────────────┘
 ```
+
+(The time is printed the American way, month first: 3 December 2026.)
 
 "No test fails in two runs in a row" shows the two that do, and says that it scanned the
 whole set, as `Log number of errors: true` is set on it:

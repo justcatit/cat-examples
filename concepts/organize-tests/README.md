@@ -56,8 +56,9 @@ says when to reach for it, and what to do when the people who know the rules do 
 YAML. The [lists example](../lists/) shows tests kept in a workbook and in a CSV file.
 
 `catcli show` says what CAT sees in a project. The last block of its summary lists where the
-definitions came from, and is the difference between the two projects (shortened here: the
-first lines of the output, the name and the folder of the project, are left out):
+definitions came from, and is the difference between the two projects. For
+`one-file.cat.yaml` (shortened: the first lines of the output, the name and the folder of the
+project, are left out; the project file itself is read as YAML, hence `Yaml@1`):
 
 ```
 LIST           HOLDS          PROVIDER   ITEMS
@@ -114,7 +115,8 @@ matters (`priority-high`, `priority-low`) and when it runs (`after-load`, `night
 
 `-i` (include tags) runs only the tests that carry at least one of the tags. `-e` (exclude
 tags) runs only the tests that carry none of them. `-f` (filter) runs only the tests whose
-full name matches a pattern, where `*` is any text and `?` one character, not case-sensitive.
+full name matches a pattern, where `*` is any text and `?` one character, not case-sensitive;
+the square brackets of the full name are ignored, so `Payments.*` matches `[Payments].[1].[...]`.
 They combine: a test runs only if it satisfies every option given. Quote a pattern with `*` so
 that your shell does not expand it. All three are on [run](https://docs.justcat.it/reference/cat-cli/run/).
 
