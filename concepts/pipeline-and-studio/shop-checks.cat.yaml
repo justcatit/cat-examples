@@ -1,0 +1,51 @@
+# One project for two places: a person opens it in CAT Studio and sees the rows of a failed
+# test; a pipeline runs it with catcli and goes red when a test does not pass. Nothing in the
+# file knows which of the two it is in. What differs is outside it:
+#
+#   the sign-in      an account in Studio, the key in CAT_LICENSE_KEY in a pipeline
+#   the window       ORDERS_FROM and ORDERS_TO, which a pipeline may set; unset, it is all of 2026
+#   the verdict      the grid in Studio, the exit code of catcli in a pipeline
+#
+# There is no Output on purpose. A project with an output does not open on the Starter plan,
+# and this one is meant to open on any. A pipeline that wants a report file asks for it in
+# the project it keeps for the pipeline; see the README.
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv
+
+Tests:
+- Suite: Smoke
+  Name: The shop has orders in the window
+  Description: No order is dated within the window. The orders of this period were not loaded.
+  Data source: Shop
+  Query: |
+    SELECT 1
+    FROM "Shop"."orders"
+    WHERE order_date >= coalesce(try_cast('%ORDERS_FROM%' AS DATE), DATE '2026-01-01')
+      AND order_date <= coalesce(try_cast('%ORDERS_TO%' AS DATE), DATE '2026-12-31')
+    LIMIT 1
+  Expectation: set is not empty
+  Tags: smoke
+
+- Suite: Business rules
+  Name: No payment is higher than its order
+  Description: A payment is larger than the total of the order it pays.
+  Data source: Shop
+  Query: |
+    SELECT p.payment_id, p.order_id, p.amount, o.total
+    FROM "Shop"."payments" AS p
+    JOIN "Shop"."orders" AS o ON o.order_id = p.order_id
+    WHERE p.amount > o.total
+  Expectation: set is empty
+  Tags: business-rules
+
+- Suite: Completeness
+  Name: Every customer has an e-mail address
+  Description: A customer has no e-mail address, so the order confirmation cannot reach them.
+  Data source: Shop
+  Query: SELECT customer_id, name FROM "Shop"."customers" WHERE email IS NULL
+  Expectation: set is empty
+  Tags: completeness

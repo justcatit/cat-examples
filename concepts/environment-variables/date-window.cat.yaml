@@ -1,0 +1,42 @@
+# A value kept out of the file: the window of dates the tests look at. Run as it is, the
+# window is the whole data set. Set ORDERS_FROM and ORDERS_TO to look at another one, with no
+# change to the file, which is how one project runs against a month today and a quarter
+# tomorrow, or against the data of a test environment and of production.
+#
+# CAT replaces %NAME% with the value of the environment variable NAME, wherever a value is
+# read, and only when such a variable exists. When it does not, the text stays as it is,
+# '%ORDERS_FROM%' here. That text is not a date, so try_cast gives NULL and coalesce takes the
+# default. The percent signs are inside quotes: they are SQL, and CAT does not touch what names
+# no variable.
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv
+
+Tests:
+- Suite: Window
+  Name: There are orders in the window
+  Description: No order is dated within the window. The orders of this period were not loaded.
+  Data source: Shop
+  Query: |
+    SELECT 1
+    FROM "Shop"."orders"
+    WHERE order_date >= coalesce(try_cast('%ORDERS_FROM%' AS DATE), DATE '2026-01-01')
+      AND order_date <= coalesce(try_cast('%ORDERS_TO%' AS DATE), DATE '2026-12-31')
+    LIMIT 1
+  Expectation: set is not empty
+
+- Suite: Window
+  Name: Orders in the window are not cancelled more than 15 percent
+  Description: More than 15 percent of the orders in the window are cancelled. Customers leave, or the checkout has a problem.
+  Data source: Shop
+  Query: |
+    SELECT count(*) AS orders,
+           count(*) FILTER (WHERE status = 'cancelled') AS cancelled
+    FROM "Shop"."orders"
+    WHERE order_date >= coalesce(try_cast('%ORDERS_FROM%' AS DATE), DATE '2026-01-01')
+      AND order_date <= coalesce(try_cast('%ORDERS_TO%' AS DATE), DATE '2026-12-31')
+    HAVING count(*) FILTER (WHERE status = 'cancelled') > 0.15 * count(*)
+  Expectation: set is empty

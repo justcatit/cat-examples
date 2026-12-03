@@ -1,0 +1,91 @@
+# The results of a run written down: files for people and tools, and a table that keeps the
+# history of every run.
+#
+# Outputs need the Team or Enterprise plan. On the Starter plan CAT refuses to open a project
+# that has any, which is why this example does not run there, and why the other examples have
+# the section commented out.
+#
+# Run it from this folder: the DuckDB file of the history is named relative to the folder CAT
+# is started in, not to this file.
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv
+
+# The history is a table in a DuckDB file of its own. The data source an output writes through
+# must be read-write, so it has no access_mode=READ_ONLY. CAT creates the file and the table.
+- Name: History
+  Provider: DuckDB@1
+  Technology: DuckDB
+  Connection string: DataSource=history.duckdb
+
+Output:
+# Files are written once, after the last test. File is relative to this project file, and a folder
+# that does not exist is created. Without File they go to TestResults/ with the time in the name.
+- Format: json
+  File: TestResults/latest.json
+- Format: yaml
+  File: TestResults/latest.yaml
+- Format: xlsx
+  File: TestResults/latest.xlsx
+- Format: junit
+  File: TestResults/latest.junit.xml
+- Format: trx
+  File: TestResults/latest.trx
+# A table gets one row per test, as each test finishes, and keeps the rows of every run.
+- Database: History
+  Table: main.cat_test_result
+
+Tests:
+- Suite: Smoke
+  Name: The shop has orders
+  Description: The orders file has no rows. The load delivered an empty file.
+  Data source: Shop
+  Query: SELECT 1 FROM "Shop"."orders" LIMIT 1
+  Expectation: set is not empty
+
+- Suite: Business rules
+  Name: No payment is higher than its order
+  Description: A payment is larger than the total of the order it pays.
+  Data source: Shop
+  Query: |
+    SELECT p.payment_id, p.order_id, p.amount, o.total
+    FROM "Shop"."payments" AS p
+    JOIN "Shop"."orders" AS o ON o.order_id = p.order_id
+    WHERE p.amount > o.total
+  Expectation: set is empty
+
+- Suite: Completeness
+  Name: Every customer has an e-mail address
+  Description: A customer has no e-mail address, so the order confirmation cannot reach them.
+  Data source: Shop
+  Query: SELECT customer_id, name FROM "Shop"."customers" WHERE email IS NULL
+  Expectation: set is empty
+
+- Suite: Validity
+  Name: Every order status is a known one
+  Description: An order has a status that is not on the list. Reports that group by status will show a group nobody expects.
+  Data source: Shop
+  Query: |
+    SELECT order_id, status
+    FROM "Shop"."orders"
+    WHERE status NOT IN ('new', 'paid', 'shipped', 'delivered', 'cancelled')
+  Expectation: set is empty
+
+# The window of dates comes from the variables ORDERS_FROM and ORDERS_TO, and is the whole of
+# 2026 when they are not set; see ../environment-variables/. A second run with another window
+# gives the history something to show.
+- Suite: Business rules
+  Name: Orders in the window are not cancelled more than 15 percent
+  Description: More than 15 percent of the orders in the window are cancelled. Customers leave, or the checkout has a problem.
+  Data source: Shop
+  Query: |
+    SELECT count(*) AS orders,
+           count(*) FILTER (WHERE status = 'cancelled') AS cancelled
+    FROM "Shop"."orders"
+    WHERE order_date >= coalesce(try_cast('%ORDERS_FROM%' AS DATE), DATE '2026-01-01')
+      AND order_date <= coalesce(try_cast('%ORDERS_TO%' AS DATE), DATE '2026-12-31')
+    HAVING count(*) FILTER (WHERE status = 'cancelled') > 0.15 * count(*)
+  Expectation: set is empty

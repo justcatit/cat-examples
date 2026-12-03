@@ -1,0 +1,20 @@
+# The folder of the data comes from the variable SHOP_DATA. There is no default: the project
+# opens only when the variable is set, because without it the path is the text
+# '%SHOP_DATA%/*.csv', and no such folder exists.
+#
+# The connection string is in quotes, because a plain YAML value must not start with a percent
+# sign. Here the value starts with the variable, so it needs them.
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: "%SHOP_DATA%/*.csv"
+
+Tests:
+- Suite: Smoke
+  Name: The shop has orders
+  Description: The orders file has no rows. The load delivered an empty file.
+  Data source: Shop
+  Query: SELECT 1 FROM "Shop"."orders" LIMIT 1
+  Expectation: set is not empty
