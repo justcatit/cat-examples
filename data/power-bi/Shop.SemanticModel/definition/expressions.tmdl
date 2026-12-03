@@ -1,0 +1,15 @@
+/// The web address the CSV files are read from. It is only the host: the Power BI service stores the credential of a data source on the address that is written here, and tests it, and raw.githubusercontent.com answers a folder with 404. The folder is in DataPath.
+expression DataUrl = "https://raw.githubusercontent.com/" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: a9ac4b13-cdd0-51d4-a3b6-91cec7701e4e
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Text
+
+/// The folder under DataUrl that holds the data folder of the cat-examples repository, ending with a slash. Change DataUrl and DataPath to read the same files from a clone of your own or from a web server of yours. The tables add warehouse/... and power-bi/... to it.
+expression DataPath = "justcatit/cat-examples/main/data/" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 23e3bffd-adeb-57ff-bab2-51206afc81f7
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Text

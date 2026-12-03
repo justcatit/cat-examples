@@ -1,0 +1,102 @@
+# Runs the real project of this folder in an Azure DevOps pipeline and shows the results on the
+# Tests tab. The pipeline runs three ways:
+#
+#   after a load   started by the pipeline that loads the warehouse (or by hand), with the tag
+#                  after-every-load: the cheap tests that say whether the load went wrong
+#   nightly        every test except the ones tagged weekly
+#   weekly         every test
+#
+# A run inside a pipeline is an autonomous run: it needs the Enterprise plan, and the license key comes
+# from a secret variable. https://docs.justcat.it/how-to-guides/pipelines-and-schedulers/cat-in-azure-devops-pipelines/
+#
+# The agent must reach SQL Server, the Power BI workspace and the landing folder, so it is a
+# self-hosted one. Change the pool name to yours.
+
+trigger: none
+
+parameters:
+- name: tags
+  displayName: Run only the tests with one of these tags (empty means every test)
+  type: string
+  default: after-every-load
+
+schedules:
+- cron: '0 3 * * 1-6'
+  displayName: nightly
+  branches:
+    include: [main]
+  always: true
+- cron: '0 3 * * 0'
+  displayName: weekly
+  branches:
+    include: [main]
+  always: true
+
+variables:
+# One variable group holds everything the project reads from the environment:
+#   CAT_VERSION          the CAT version to install, pinned; upgrading is one change here
+#   CAT_LICENSE_KEY      the Enterprise license key (secret)
+#   SHOP_FILES           the folder with shop/, delivery/ and reference/ (the landing folder)
+#   SHOP_SQL_CONNECTION  the connection string of the SQL Server database (secret)
+#   PBI_WORKSPACE_URL    the XMLA address of the Power BI workspace, powerbi://api.powerbi.com/v1.0/myorg/<workspace>
+#   PBI_SP_USER          app:<application id>@<tenant id>, the service principal that may read the model
+#   PBI_SP_SECRET        its secret (secret)
+- group: ShopTestVariables
+
+stages:
+- stage: test
+  displayName: Test the shop
+  jobs:
+  - job: cat
+    pool:
+      name: ShopPool
+    steps:
+    - checkout: self
+
+    - task: PowerShell@2
+      displayName: Install CAT
+      inputs:
+        targetType: inline
+        pwsh: true
+        script: |
+          Install-Module CAT -RequiredVersion $env:CAT_VERSION -AcceptLicense -Force -AllowClobber -Scope CurrentUser
+      env:
+        CAT_VERSION: $(CAT_VERSION)
+
+    - task: PowerShell@2
+      displayName: Run the tests
+      inputs:
+        targetType: inline
+        pwsh: true
+        workingDirectory: $(Build.SourcesDirectory)/sample-projects/files-sql-server-power-bi/real
+        script: |
+          Import-Module CAT
+          $project = 'shop.cat.yaml'
+          switch ($env:BUILD_CRONSCHEDULE_DISPLAYNAME) {
+            'weekly'  { Invoke-CatProject -Path $project }
+            'nightly' { Invoke-CatProject -Path $project -ExcludeTag weekly }
+            default {
+              if ($env:TAGS) { Invoke-CatProject -Path $project -IncludeTag ($env:TAGS -split ',') }
+              else           { Invoke-CatProject -Path $project }
+            }
+          }
+      env:
+        TAGS: ${{ parameters.tags }}
+        # The mapping is all CAT needs: it reads these variables itself, wherever the project names them.
+        CAT_LICENSE_KEY: $(CAT_LICENSE_KEY)
+        SHOP_FILES: $(SHOP_FILES)
+        SHOP_SQL_CONNECTION: $(SHOP_SQL_CONNECTION)
+        PBI_WORKSPACE_URL: $(PBI_WORKSPACE_URL)
+        PBI_SP_USER: $(PBI_SP_USER)
+        PBI_SP_SECRET: $(PBI_SP_SECRET)
+
+    # The project asks for TestResults/cat-junit.xml. The PowerShell module does not fail the step on a
+    # failed test; this step does.
+    - task: PublishTestResults@2
+      displayName: Publish test results
+      condition: succeededOrFailed()
+      inputs:
+        testResultsFormat: JUnit
+        searchFolder: $(Build.SourcesDirectory)/sample-projects/files-sql-server-power-bi/real/TestResults
+        testResultsFiles: cat-junit.xml
+        failTaskOnFailedTests: true

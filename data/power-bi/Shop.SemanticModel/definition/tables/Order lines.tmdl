@@ -1,0 +1,66 @@
+table 'Order lines'
+	lineageTag: b0053e90-6a42-5248-aa41-f9acfca93d13
+
+	/// Units sold, over every order line.
+	measure 'Items sold' = SUM('Order lines'[Quantity])
+		formatString: #,0.0
+		lineageTag: 2a158c9b-cbeb-5085-bc24-39756696a076
+
+	column 'Order id'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 81d717dc-22ce-5a1d-a8dd-6cf24c190de6
+		summarizeBy: none
+		sourceColumn: Order id
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Line number'
+		dataType: int64
+		formatString: 0
+		lineageTag: 4b57e077-2de1-524c-af58-ec315cdbda47
+		summarizeBy: none
+		sourceColumn: Line number
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Product id'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 5bda6ff2-f890-54fb-99c8-9b5db322a426
+		summarizeBy: none
+		sourceColumn: Product id
+
+		annotation SummarizationSetBy = Automatic
+
+	column Quantity
+		dataType: double
+		formatString: #,0.0
+		lineageTag: 6d8af3d1-26a1-514a-b211-b0491d5f1a75
+		summarizeBy: none
+		sourceColumn: Quantity
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Unit price'
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 5778f234-6bd2-53f1-a27a-e811a6446a6a
+		summarizeBy: none
+		sourceColumn: Unit price
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Order lines' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(DataUrl, [RelativePath = DataPath & "warehouse/fact_order_lines.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Kept = Table.SelectColumns(Headers, {"order_id", "line_number", "product_id", "quantity", "unit_price"}),
+				    Typed = Table.TransformColumnTypes(Kept, {{"order_id", Int64.Type}, {"line_number", Int64.Type}, {"product_id", Int64.Type}, {"quantity", type number}, {"unit_price", type number}}, "en-US"),
+				    Renamed = Table.RenameColumns(Typed, {{"order_id", "Order id"}, {"line_number", "Line number"}, {"product_id", "Product id"}, {"quantity", "Quantity"}, {"unit_price", "Unit price"}})
+				in
+				    Renamed

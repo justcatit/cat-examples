@@ -1,0 +1,694 @@
+# The web shop, tested from its files to its report.
+#
+#   landing folder (CSV files, workbooks)  ->  staging (SQL Server)  ->  warehouse (SQL Server)  ->  Power BI model
+#
+# This is the project as it runs on the real stack. Every data source is an environment variable,
+# so nothing in this file is yours or ours; the README says what each one holds. The project opens
+# with none of them set (catcli show -p <this file> --tests); to run it, set them.
+#
+# runnable/ holds the twin of this project: the same tests, in the same order, on files instead of
+# the systems. Read the two side by side.
+#
+# Tags on every test say who owns what it checks (owner-*), how much it matters (priority-*) and
+# when it runs (after-every-load, nightly, weekly): `catcli run -i after-every-load` runs the first,
+# `catcli run -e weekly` everything but the third.
+
+Data sources:
+# The shop's exports as they arrive. SHOP_FILES is the folder that holds shop/, delivery/ and reference/,
+# like the data folder of this repository.
+- Name: Landing
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: "%SHOP_FILES%/shop/*.csv"
+
+# The partner delivery: a CSV file and the control workbook the partner sends with it.
+- Name: Delivery
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: "%SHOP_FILES%/delivery/orders_*.csv"
+
+- Name: Control
+  Provider: Excel@2
+  Technology: Excel
+  Connection string: "%SHOP_FILES%/delivery/control.xlsx"
+  # Turns the headers into names a query can use without quotes: "Total amount" becomes total_amount.
+  Normalize column names: true
+
+# The design of the warehouse, a workbook: sheet Tables and sheet Columns.
+- Name: Design
+  Provider: Excel@2
+  Technology: Excel
+  Connection string: "%SHOP_FILES%/reference/design.xlsx"
+  Normalize column names: true
+
+# SQL Server holds both staging and the warehouse, in one database. They are two data sources so that
+# a test names which side it reads; the connection string is the same.
+- Name: Staging
+  Provider: SqlServer@2
+  Technology: SqlServer
+  Connection string: "%SHOP_SQL_CONNECTION%"
+
+- Name: Warehouse
+  Provider: SqlServer@2
+  Technology: SqlServer
+  Connection string: "%SHOP_SQL_CONNECTION%"
+
+# The Power BI model, published to a workspace and read through its XMLA endpoint with a service principal.
+- Name: Sales model
+  Provider: Dax@2
+  Technology: PowerBISemanticModel
+  Connection string: >
+    Data Source=%PBI_WORKSPACE_URL%;
+    Initial Catalog=Shop;
+    User ID=%PBI_SP_USER%;
+    Password=%PBI_SP_SECRET%;
+
+# A real project keeps its results: one row per test in a table of the warehouse, and a JUnit file
+# for the pipeline to show on its Tests tab. The table is created on the first run when the account may.
+Output:
+- Database: Warehouse
+  Table: dbo.CatTestResult
+- Format: junit
+  File: TestResults/cat-junit.xml
+
+Tests:
+
+#---  Sources are ready  ------------------------------------------------------------------------#
+# The landing folder is where the shop drops its exports. Every file is a table named after it.
+- Suite: Sources are ready
+  Name: The landing folder has the five exports
+  Description: An export file is missing from the landing folder, or a file nobody asked for is there. Nothing can be loaded from a file that did not arrive.
+  First data source: Landing
+  First query: SELECT table_name FROM (VALUES ('customers'), ('order_lines'), ('orders'), ('payments'), ('products')) AS expected (table_name)
+  Second data source: Landing
+  Second query: SELECT table_name FROM information_schema.tables WHERE table_schema = 'Landing'
+  Expectation: sets match
+  Key: table_name
+  Sort data: true
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Sources are ready
+  Name: The orders export has rows
+  Description: The orders file of the landing folder is empty. The export ran, but it brought no orders, and every load after it would run on nothing.
+  Data source: Landing
+  Query: SELECT 1 FROM "Landing"."orders" LIMIT 1
+  Expectation: set is not empty
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Sources are ready
+  Name: The customers export has rows
+  Description: The customers file of the landing folder is empty. Every order would look as if it belonged to nobody.
+  Data source: Landing
+  Query: SELECT 1 FROM "Landing"."customers" LIMIT 1
+  Expectation: set is not empty
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Sources are ready
+  Name: The staging area has orders
+  Description: The staging table of orders is empty. The load from the landing folder did not run, or ran on an empty file.
+  Data source: Staging
+  Query: SELECT TOP 1 1 AS has_rows FROM staging.orders
+  Expectation: set is not empty
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: Sources are ready
+  Name: The warehouse has orders
+  Description: The orders fact table of the warehouse is empty. Every report built on it shows nothing.
+  Data source: Warehouse
+  Query: SELECT TOP 1 1 AS has_rows FROM dwh.fact_orders
+  Expectation: set is not empty
+  Tags: owner-data-team, priority-high, after-every-load
+
+# A count always returns one row, so the test is "set is empty" with HAVING.
+- Suite: Sources are ready
+  Name: The warehouse holds between 150 and 250 orders
+  Description: The warehouse holds far fewer or far more orders than half a year of this shop has. A load stopped half way, or ran twice over.
+  Data source: Warehouse
+  Query: SELECT count(*) AS orders FROM dwh.fact_orders HAVING count(*) NOT BETWEEN 150 AND 250
+  Expectation: set is empty
+  Tags: owner-data-team, priority-medium, after-every-load
+
+- Suite: Sources are ready
+  Name: The semantic model answers
+  Description: The Power BI model did not answer a question that asks for nothing. It is not published, the refresh left it unusable, or the sign-in of the test failed.
+  Data source: Sales model
+  Query: EVALUATE ROW("answer", 1)
+  Expectation: set is not empty
+  Tags: owner-finance, priority-high, nightly
+
+
+#---  Partner delivery  -------------------------------------------------------------------------#
+- Suite: Partner delivery
+  Name: The orders file of 1 July is there
+  Description: The marketplace sent no orders file for 1 July 2026, or sent it under another name. The sales of the day are missing from every report.
+  Data source: Delivery
+  Query: SELECT table_name FROM information_schema.tables WHERE table_schema = 'Delivery' AND table_name = 'orders_2026-07-01'
+  Expectation: set is not empty
+  Tags: owner-data-team, priority-high, after-every-load
+
+# One value in another format makes the whole column text, so the column is checked as text.
+- Suite: Partner delivery
+  Name: Every order date is a date written as agreed
+  Description: An order date in the marketplace file is not written as yyyy-mm-dd, as agreed. A load would read it as another date or not at all.
+  Data source: Delivery
+  Query: |
+    SELECT order_ref, order_date
+    FROM "Delivery"."orders_2026-07-01"
+    WHERE NOT regexp_full_match(CAST(order_date AS VARCHAR), '\d{4}-\d{2}-\d{2}')
+       OR TRY_CAST(order_date AS DATE) IS NULL
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-medium, after-every-load
+
+# One test across two files: the first query reads the workbook, the second the CSV file.
+- Suite: Partner delivery
+  Name: The file matches the control workbook
+  Description: The number of rows or the sum of amounts in the marketplace file differs from what the marketplace declares in its control workbook. A part of the file is missing, or the declaration is wrong. Do not load the file before it is clear which.
+  First data source: Control
+  First query: |
+    SELECT file, rows, total_amount
+    FROM "Control"."Control"
+    WHERE file = 'orders_2026-07-01.csv'
+  Second data source: Delivery
+  Second query: |
+    SELECT 'orders_2026-07-01.csv' AS file, count(*) AS rows, round(sum(amount), 2) AS total_amount
+    FROM "Delivery"."orders_2026-07-01"
+  Expectation: sets match
+  Key: file
+  Tolerance: 0.01
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-high, after-every-load
+
+
+#---  Structure  --------------------------------------------------------------------------------#
+# The design is a workbook; the warehouse is what the catalog of SQL Server says exists.
+- Suite: Structure
+  Name: The warehouse has the tables of the design
+  Description: "A table of the design was not built, or a table was built that the design does not know. dim_product is the second case: the Power BI model needed it and the design workbook was not updated."
+  First data source: Design
+  First query: SELECT table_name FROM "Design"."Tables"
+  Second data source: Warehouse
+  Second query: SELECT table_name FROM information_schema.tables WHERE table_schema = 'dwh'
+  Expectation: sets match
+  Key: table_name
+  Sort data: true
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-high, nightly
+
+# The design names types by family; each engine has its own names for them. The CASE maps one onto the other,
+# so a difference means a different kind of value, not a different spelling.
+- Suite: Structure
+  Name: Every column has the name and the type of the design
+  Description: A column of the design is missing in the warehouse, a column is there that the design does not know, or a column has another type than the design says. A load that trusts the design would fail, or quietly round a number.
+  First data source: Design
+  First query: SELECT table_name, column_name, data_type FROM "Design"."Columns"
+  Second data source: Warehouse
+  Second query: |
+    SELECT table_name, column_name,
+           CASE
+             WHEN data_type IN ('tinyint', 'smallint', 'int', 'bigint') THEN 'integer'
+             WHEN data_type IN ('decimal', 'numeric', 'float', 'real') THEN 'decimal'
+             WHEN data_type IN ('char', 'nchar', 'varchar', 'nvarchar') THEN 'text'
+             WHEN data_type = 'date' THEN 'date'
+             WHEN data_type IN ('datetime', 'datetime2', 'smalldatetime') THEN 'timestamp'
+             ELSE data_type
+           END AS data_type
+    FROM information_schema.columns
+    WHERE table_schema = 'dwh'
+  Expectation: sets match
+  Key: table_name, column_name
+  Sort data: true
+  Maximum errors logged: 20
+  Tags: owner-data-team, priority-high, nightly
+
+# The query lists the tables that lack the column, so a table built next month is checked without anybody editing this file.
+- Suite: Structure
+  Name: Every table of the warehouse has the column loaded_at
+  Description: A table of the warehouse has no loaded_at column. Without it nobody can tell which load brought a row, and an incremental load cannot be checked.
+  Data source: Warehouse
+  Query: |
+    SELECT t.table_name
+    FROM information_schema.tables AS t
+    WHERE t.table_schema = 'dwh'
+      AND NOT EXISTS (
+        SELECT 1
+        FROM information_schema.columns AS c
+        WHERE c.table_schema = t.table_schema AND c.table_name = t.table_name AND c.column_name = 'loaded_at')
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-medium, nightly
+
+- Suite: Structure
+  Name: Column names are lower case with underscores
+  Description: A column name of the warehouse has a capital letter, a space or another character the naming rule does not allow. Every query that reads it needs quotes.
+  Data source: Warehouse
+  Query: |
+    SELECT table_name, column_name
+    FROM information_schema.columns
+    WHERE table_schema = 'dwh'
+      AND column_name COLLATE Latin1_General_BIN2 LIKE '%[^a-z0-9_]%'
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-low, nightly
+
+- Suite: Structure
+  Name: Staging has the columns of the landing files
+  Description: A staging table lacks a column of its file, has one the file does not, or has them in another order. A load that reads the file by position would put values into the wrong columns.
+  First data source: Landing
+  First query: |
+    SELECT table_name, column_name, ordinal_position
+    FROM information_schema.columns
+    WHERE table_schema = 'Landing'
+  Second data source: Staging
+  Second query: |
+    SELECT table_name, column_name, ordinal_position
+    FROM information_schema.columns
+    WHERE table_schema = 'staging'
+  Expectation: sets match
+  Key: table_name, column_name
+  Sort data: true
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-high, after-every-load
+
+
+#---  The loads lost nothing  -------------------------------------------------------------------#
+- Suite: The loads lost nothing
+  Test case: Landing to staging
+  Name: Every export has as many rows in staging as in the landing folder
+  Description: A staging table has more or fewer rows than its file. The load from the landing folder lost rows or ran twice.
+  First data source: Landing
+  First query: |
+    SELECT 'customers' AS what, count(*) AS row_count FROM "Landing"."customers"
+    UNION ALL SELECT 'order lines', count(*) FROM "Landing"."order_lines"
+    UNION ALL SELECT 'orders', count(*) FROM "Landing"."orders"
+    UNION ALL SELECT 'payments', count(*) FROM "Landing"."payments"
+    UNION ALL SELECT 'products', count(*) FROM "Landing"."products"
+    ORDER BY what
+  Second data source: Staging
+  Second query: |
+    SELECT 'customers' AS what, count(*) AS row_count FROM staging.customers
+    UNION ALL SELECT 'order lines', count(*) FROM staging.order_lines
+    UNION ALL SELECT 'orders', count(*) FROM staging.orders
+    UNION ALL SELECT 'payments', count(*) FROM staging.payments
+    UNION ALL SELECT 'products', count(*) FROM staging.products
+    ORDER BY what
+  Expectation: sets match
+  Key: what
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: The loads lost nothing
+  Test case: Landing to staging
+  Name: Staging orders equal the landing file
+  Description: An order in staging differs from its row in the landing file, or is only on one side. The load changed a value or dropped a row.
+  First data source: Landing
+  First query: |
+    SELECT order_id, customer_id, CAST(order_date AS VARCHAR) AS order_date, status, total
+    FROM "Landing"."orders"
+    ORDER BY order_id
+  Second data source: Staging
+  Second query: |
+    SELECT order_id, customer_id, CONVERT(char(10), order_date, 23) AS order_date, status, total
+    FROM staging.orders
+    ORDER BY order_id
+  Expectation: sets match
+  Key: order_id
+  Tolerance: 0.01
+  Maximum errors logged: 20
+  Tags: owner-data-team, priority-high, after-every-load
+
+# Rung 1 of the ladder: the cheapest test, run first. In this warehouse the orders agree by chance, so only the order lines show.
+- Suite: The loads lost nothing
+  Test case: Counts
+  Name: Every table of the warehouse has as many rows as in staging
+  Description: A table of the warehouse has more or fewer rows than the staging table it was loaded from. The table named in the message lost rows or gained some.
+  First data source: Warehouse
+  First query: |
+    SELECT 'customers' AS what, count(*) AS row_count FROM dwh.dim_customer
+    UNION ALL SELECT 'order lines', count(*) FROM dwh.fact_order_lines
+    UNION ALL SELECT 'orders', count(*) FROM dwh.fact_orders
+    UNION ALL SELECT 'products', count(*) FROM dwh.dim_product
+    ORDER BY what
+  Second data source: Staging
+  Second query: |
+    SELECT 'customers' AS what, count(*) AS row_count FROM staging.customers
+    UNION ALL SELECT 'order lines', count(*) FROM staging.order_lines
+    UNION ALL SELECT 'orders', count(*) FROM staging.orders
+    UNION ALL SELECT 'products', count(*) FROM staging.products
+    ORDER BY what
+  Expectation: sets match
+  Key: what
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: The loads lost nothing
+  Test case: Per day
+  Name: Orders and their totals per day match staging
+  Description: On the days in the message the warehouse holds a different number of orders, or a different sum of their totals, than staging. A row was skipped, loaded twice, or deleted in the shop after it was loaded.
+  First data source: Warehouse
+  First query: |
+    SELECT order_date, count(*) AS orders, round(sum(order_total), 2) AS total
+    FROM dwh.fact_orders
+    GROUP BY order_date
+    ORDER BY order_date
+  Second data source: Staging
+  Second query: |
+    SELECT order_date, count(*) AS orders, round(sum(total), 2) AS total
+    FROM staging.orders
+    GROUP BY order_date
+    ORDER BY order_date
+  Expectation: sets match
+  Key: order_date
+  Tolerance: 0.01
+  Maximum errors logged: 20
+  Tags: owner-data-team, priority-high, after-every-load
+
+# "first contains second": every row of the second set must be in the first. The first may hold more.
+- Suite: The loads lost nothing
+  Test case: The ids
+  Name: Every order of staging is in the warehouse
+  Description: An order of staging is not in the warehouse. Its revenue is missing from every report.
+  First data source: Warehouse
+  First query: SELECT DISTINCT order_id FROM dwh.fact_orders ORDER BY order_id
+  Second data source: Staging
+  Second query: SELECT order_id FROM staging.orders ORDER BY order_id
+  Expectation: first contains second
+  Key: order_id
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-high, after-every-load
+
+# No ORDER BY in the queries: CAT sorts both sets itself, by the key.
+- Suite: The loads lost nothing
+  Test case: Full rows
+  Name: Customers in the warehouse equal staging
+  Description: A customer in the warehouse differs from staging, or is only on one side. The values marked in the message are the ones that differ.
+  First data source: Warehouse
+  First query: |
+    SELECT customer_id, customer_name, email, country, CAST(created_on AS VARCHAR) AS created_on
+    FROM dwh.dim_customer
+  Second data source: Staging
+  Second query: |
+    SELECT customer_id, name, email, country, CONVERT(char(10), created_on, 23) AS created_on
+    FROM staging.customers
+  Expectation: sets match
+  Key: customer_id
+  Sort data: true
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-medium, nightly
+
+- Suite: The loads lost nothing
+  Test case: Full rows
+  Name: Orders in the warehouse equal staging
+  Description: An order in the warehouse differs from staging, or is only on one side. The values marked in the message are the ones that differ.
+  First data source: Warehouse
+  First query: |
+    SELECT order_id, CAST(order_date AS VARCHAR) AS order_date, order_status, order_total
+    FROM dwh.fact_orders
+    ORDER BY order_id
+  Second data source: Staging
+  Second query: |
+    SELECT order_id, CONVERT(char(10), order_date, 23) AS order_date, status, total
+    FROM staging.orders
+    ORDER BY order_id
+  Expectation: sets match
+  Key: order_id
+  Tolerance: 0.01
+  Maximum errors logged: 20
+  Tags: owner-data-team, priority-high, nightly
+
+# The windows are written as dates, so that the result is the same on any day. In a project that tests last night's load
+# they are "order_date >= current_date - 14" in DuckDB and "DATEADD(day, -14, CAST(GETDATE() AS DATE))" in SQL Server.
+- Suite: The loads lost nothing
+  Test case: Incremental load
+  Name: Orders per day match staging, last 14 days
+  Description: On the days in the message the warehouse holds a different number of orders, or a different sum, than staging. Last night's load skipped a row, loaded one twice, or missed a deletion.
+  First data source: Warehouse
+  First query: |
+    SELECT order_date, count(*) AS orders, round(sum(order_total), 2) AS total
+    FROM dwh.fact_orders
+    WHERE order_date >= CAST('2026-06-13' AS DATE)
+    GROUP BY order_date
+    ORDER BY order_date
+  Second data source: Staging
+  Second query: |
+    SELECT order_date, count(*) AS orders, round(sum(total), 2) AS total
+    FROM staging.orders
+    WHERE order_date >= CAST('2026-06-13' AS DATE)
+    GROUP BY order_date
+    ORDER BY order_date
+  Expectation: sets match
+  Key: order_date
+  Tolerance: 0.01
+  Maximum errors logged: 14
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: The loads lost nothing
+  Test case: Incremental load
+  Name: No order is loaded twice
+  Description: An order is in the warehouse more than once. A load ran twice, or a rerun inserted what the first run had already loaded. Every sum of the day is too high.
+  Data source: Warehouse
+  Query: |
+    SELECT order_id, count(*) AS copies, min(loaded_at) AS first_load, max(loaded_at) AS last_load
+    FROM dwh.fact_orders
+    GROUP BY order_id
+    HAVING count(*) > 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: The loads lost nothing
+  Test case: Incremental load
+  Name: No order was loaded later than the night after it was placed
+  Description: An order was loaded more than a day after its order date. The load ran late, or picked the order up only on a later night.
+  Data source: Warehouse
+  Query: |
+    SELECT order_id, order_date, loaded_at
+    FROM dwh.fact_orders
+    WHERE CAST(loaded_at AS DATE) > DATEADD(day, 1, order_date)
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-medium, after-every-load
+
+
+#---  The warehouse keeps its rules  ------------------------------------------------------------#
+# The warehouse gives an unknown customer the key -1 and keeps no row for it. The test shows which orders have it.
+- Suite: The warehouse keeps its rules
+  Test case: Integrity
+  Name: Every order belongs to a customer of the warehouse
+  Description: An order points to a customer key that is not in the customer dimension. Its revenue cannot be assigned to anybody; a report by country is short by it.
+  Data source: Warehouse
+  Query: |
+    SELECT o.order_id, o.customer_key, o.order_date
+    FROM dwh.fact_orders AS o
+    LEFT JOIN dwh.dim_customer AS c ON c.customer_key = o.customer_key
+    WHERE c.customer_key IS NULL
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-high, after-every-load
+
+- Suite: The warehouse keeps its rules
+  Test case: Integrity
+  Name: Every order line belongs to a product of the warehouse
+  Description: An order line points to a product that is not in the product dimension. A report by category would be short by it.
+  Data source: Warehouse
+  Query: |
+    SELECT l.order_id, l.line_number, l.product_id
+    FROM dwh.fact_order_lines AS l
+    LEFT JOIN dwh.dim_product AS p ON p.product_id = l.product_id
+    WHERE p.product_id IS NULL
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-medium, nightly
+
+- Suite: The warehouse keeps its rules
+  Test case: Uniqueness
+  Name: No two customers share an e-mail address
+  Description: The same e-mail address is on more than one customer. One person is probably in the warehouse twice, and their orders are split between two rows.
+  Data source: Warehouse
+  Query: |
+    SELECT email, count(*) AS customers, min(customer_id) AS first_id, max(customer_id) AS last_id
+    FROM dwh.dim_customer
+    WHERE email IS NOT NULL
+    GROUP BY email
+    HAVING count(*) > 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-medium, nightly
+
+# An empty cell of a CSV file is read as NULL, and so is an empty value in SQL Server. The second condition is for a value of spaces.
+- Suite: The warehouse keeps its rules
+  Test case: Completeness
+  Name: Every customer has an e-mail address
+  Description: A customer has no e-mail address, so the order confirmation cannot reach them.
+  Data source: Warehouse
+  Query: |
+    SELECT customer_id, customer_name
+    FROM dwh.dim_customer
+    WHERE email IS NULL OR trim(email) = ''
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-low, weekly
+
+- Suite: The warehouse keeps its rules
+  Test case: Validity
+  Name: Quantities are positive
+  Description: An order line has a quantity of zero or less. Returns are not booked as negative lines in this shop, and the sum of items sold is too low.
+  Data source: Warehouse
+  Query: |
+    SELECT order_id, line_number, product_id, quantity
+    FROM dwh.fact_order_lines
+    WHERE quantity <= 0
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-medium, after-every-load
+
+- Suite: The warehouse keeps its rules
+  Test case: Validity
+  Name: Every order status is a known one
+  Description: An order has a status that is not on the list. A report that groups by status shows a group nobody expects, and the revenue measure counts the order.
+  Data source: Warehouse
+  Query: |
+    SELECT order_id, order_status
+    FROM dwh.fact_orders
+    WHERE order_status NOT IN ('new', 'paid', 'shipped', 'delivered', 'cancelled')
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-medium, after-every-load
+
+# The orders come through a DISTINCT first: an order loaded twice would otherwise have its lines counted twice and fail here too.
+- Suite: The warehouse keeps its rules
+  Test case: Business rules
+  Name: An order total is the sum of its lines
+  Description: The total of an order differs from quantity times unit price summed over its lines. Either the total or a line was changed after the order was placed; revenue is wrong by the difference.
+  Data source: Warehouse
+  Query: |
+    SELECT o.order_id, o.order_total, round(sum(l.quantity * l.unit_price), 2) AS sum_of_lines
+    FROM (SELECT DISTINCT order_id, order_total FROM dwh.fact_orders) AS o
+    JOIN dwh.fact_order_lines AS l ON l.order_id = o.order_id
+    GROUP BY o.order_id, o.order_total
+    HAVING abs(o.order_total - sum(l.quantity * l.unit_price)) > 0.005
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-high, nightly
+
+- Suite: The warehouse keeps its rules
+  Test case: Business rules
+  Name: Every paid, shipped or delivered order has a payment
+  Description: An order that is marked as paid, shipped or delivered has no payment in staging. Goods may have left the warehouse unpaid.
+  Data source: Staging
+  Query: |
+    SELECT o.order_id, o.status, o.total
+    FROM staging.orders AS o
+    LEFT JOIN staging.payments AS p ON p.order_id = o.order_id
+    WHERE o.status IN ('paid', 'shipped', 'delivered') AND p.order_id IS NULL
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-high, nightly
+
+- Suite: The warehouse keeps its rules
+  Test case: Business rules
+  Name: Every payment equals the total of its order
+  Description: A payment differs from the total of the order it pays. The customer paid more or less than the shop asked, or the total of the order was changed after the payment.
+  Data source: Staging
+  Query: |
+    SELECT p.payment_id, p.order_id, p.amount, o.total
+    FROM staging.payments AS p
+    JOIN staging.orders AS o ON o.order_id = p.order_id
+    WHERE abs(p.amount - o.total) > 0.005
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-high, nightly
+
+
+#---  The semantic model  -----------------------------------------------------------------------#
+- Suite: The semantic model
+  Name: The model holds as many orders as the warehouse
+  Description: The model has fewer or more orders than the warehouse. The model keeps one row per order; if the warehouse holds one twice, the model counts it once and every sum of the day differs.
+  First data source: Sales model
+  First query: EVALUATE ROW("orders", COUNTROWS(Orders))
+  Second data source: Warehouse
+  Second query: SELECT count(*) AS orders FROM dwh.fact_orders
+  Expectation: sets match
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-high, nightly
+
+- Suite: The semantic model
+  Name: Revenue per month in the model equals the warehouse
+  Description: The revenue of a month in the Power BI model differs from the sum of order totals in the warehouse. The report shows a number nobody can reproduce from the warehouse.
+  First data source: Sales model
+  First query: |
+    EVALUATE
+    SUMMARIZECOLUMNS('Date'[Month], "Revenue", [Revenue])
+    ORDER BY 'Date'[Month]
+  Second data source: Warehouse
+  Second query: |
+    SELECT FORMAT(order_date, 'yyyy-MM') AS month, round(sum(order_total), 2) AS revenue
+    FROM dwh.fact_orders
+    WHERE order_status <> 'cancelled'
+    GROUP BY FORMAT(order_date, 'yyyy-MM')
+    ORDER BY 1
+  Expectation: sets match
+  Key: 1
+  Tolerance: 0.01
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-high, nightly
+
+- Suite: The semantic model
+  Name: Revenue of the last 30 days in the model equals the warehouse
+  Description: The model's revenue of the 30 days that end with the newest order differs from the warehouse. The number on the front page of the report is wrong.
+  First data source: Sales model
+  First query: EVALUATE ROW("revenue", [Revenue last 30 days])
+  Second data source: Warehouse
+  Second query: |
+    SELECT round(sum(order_total), 2) AS revenue
+    FROM dwh.fact_orders
+    WHERE order_status <> 'cancelled'
+      AND order_date > DATEADD(day, -30, (SELECT max(order_date) FROM dwh.fact_orders))
+  Expectation: sets match
+  Tolerance: 0.01
+  Maximum errors logged: 10
+  Tags: owner-finance, priority-medium, nightly
+
+- Suite: The semantic model
+  Name: Items sold per month in the model equal the warehouse
+  Description: The items sold in a month of the Power BI model differ from the order lines of the warehouse. A line was lost between the warehouse and the model, or counted twice.
+  First data source: Sales model
+  First query: |
+    EVALUATE
+    SUMMARIZECOLUMNS('Date'[Month], "Items", [Items sold])
+    ORDER BY 'Date'[Month]
+  Second data source: Warehouse
+  Second query: |
+    SELECT FORMAT(o.order_date, 'yyyy-MM') AS month, sum(l.quantity) AS items
+    FROM dwh.fact_order_lines AS l
+    JOIN (SELECT DISTINCT order_id, order_date FROM dwh.fact_orders) AS o ON o.order_id = l.order_id
+    GROUP BY FORMAT(o.order_date, 'yyyy-MM')
+    ORDER BY 1
+  Expectation: sets match
+  Key: 1
+  Tolerance: 0.01
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-medium, nightly
+
+- Suite: The semantic model
+  Name: Items sold per category in the model equal the warehouse
+  Description: The items sold in a product category of the Power BI model differ from the warehouse. The relationship from order lines to products is broken, or a product is missing in the model.
+  First data source: Sales model
+  First query: |
+    EVALUATE
+    SUMMARIZECOLUMNS(Product[Category], "Items", [Items sold])
+    ORDER BY Product[Category]
+  Second data source: Warehouse
+  Second query: |
+    SELECT p.category, sum(l.quantity) AS items
+    FROM dwh.fact_order_lines AS l
+    JOIN dwh.dim_product AS p ON p.product_id = l.product_id
+    GROUP BY p.category
+    ORDER BY p.category
+  Expectation: sets match
+  Key: 1
+  Tolerance: 0.01
+  Maximum errors logged: 10
+  Tags: owner-data-team, priority-medium, nightly
+
