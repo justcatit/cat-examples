@@ -1,0 +1,18 @@
+# The data sources and the tests are CSV files: the property names in the header row, one
+# definition per row. A CSV file is the simplest thing a tool or a script can write, and
+# Git shows its changes row by row.
+#
+# A list is loaded as a data source named main, so the table is named after the file without
+# the extension and the query needs no schema in front of it.
+
+Get list of data sources from:
+- Name: Data sources
+  Provider: Csv@2
+  Connection string: data_sources.csv
+  Query: SELECT * FROM data_sources
+
+Get list of tests from:
+- Name: Tests
+  Provider: Csv@2
+  Connection string: tests.csv
+  Query: SELECT * FROM tests

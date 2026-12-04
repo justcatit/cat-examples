@@ -1,0 +1,57 @@
+# The history the outputs wrote, read back as tests. The file history.duckdb has one row per
+# test per run, so a question about the past is a SELECT, and a rule about the past is a test
+# that expects no row to break it.
+#
+# This project reads the file, so run outputs.cat.yaml at least twice first; see the README.
+# It has no output of its own and runs on any plan. The file is opened read-only: several
+# readers may have it open, and a test cannot change the history.
+#
+# DuckDB@1 resolves a relative path against the folder CAT is started in: run from this folder.
+
+Data sources:
+- Name: History
+  Provider: DuckDB@1
+  Technology: DuckDB
+  Connection string: DataSource=history.duckdb;access_mode=READ_ONLY
+
+Tests:
+- Suite: History
+  Name: The last run is not worse than the one before
+  Description: More tests did not pass in the last run than in the run before it. Look at what changed between the two.
+  Data source: History
+  Query: |
+    WITH runs AS (
+      SELECT execution_guid, min(started_on) AS started_on,
+             count(*) FILTER (WHERE test_result <> 'Passed') AS not_passed,
+             row_number() OVER (ORDER BY min(started_on) DESC) AS n
+      FROM main.cat_test_result
+      WHERE project = 'outputs'
+      GROUP BY execution_guid)
+    SELECT last.started_on::TIMESTAMP(0) AS last_run, last.not_passed AS last_not_passed,
+           previous.started_on::TIMESTAMP(0) AS previous_run, previous.not_passed AS previous_not_passed
+    FROM runs AS last
+    JOIN runs AS previous ON previous.n = 2
+    WHERE last.n = 1 AND last.not_passed > previous.not_passed
+  Expectation: set is empty
+
+- Suite: History
+  Name: No test fails in two runs in a row
+  Description: A test did not pass in the last run and in the run before it. It is not an accident; somebody has to fix the data or the rule.
+  Data source: History
+  Query: |
+    WITH runs AS (
+      SELECT execution_guid, row_number() OVER (ORDER BY min(started_on) DESC) AS n
+      FROM main.cat_test_result
+      WHERE project = 'outputs'
+      GROUP BY execution_guid)
+    SELECT r.full_name, count(*) AS runs_not_passed
+    FROM main.cat_test_result AS r
+    JOIN runs ON runs.execution_guid = r.execution_guid AND runs.n <= 2
+    WHERE r.project = 'outputs' AND r.test_result <> 'Passed'
+    GROUP BY r.full_name
+    HAVING count(*) = 2
+    ORDER BY r.full_name
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Maximum sample column length: 70
+  Log number of errors: true

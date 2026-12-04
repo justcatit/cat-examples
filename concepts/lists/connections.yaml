@@ -1,0 +1,6 @@
+# Data source definitions, kept apart from the tests. The same keys as in the project file.
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv

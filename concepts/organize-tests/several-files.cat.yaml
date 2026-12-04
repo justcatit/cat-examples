@@ -1,0 +1,27 @@
+# The same nine tests as one-file.cat.yaml, kept in three files of their own.
+#
+# The project file holds the data source and a list of the files to read the tests from. Each
+# file has the same keys the project file would: a Tests: list. A path is relative to the
+# project file, and Query is the node of the file to read.
+#
+# A new file of tests is one more entry in the list; nothing else in the project changes.
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv
+
+Get list of tests from:
+- Name: Orders
+  Provider: Yaml@1
+  Connection string: tests/orders.yaml
+  Query: /Tests
+- Name: Customers
+  Provider: Yaml@1
+  Connection string: tests/customers.yaml
+  Query: /Tests
+- Name: Payments
+  Provider: Yaml@1
+  Connection string: tests/payments.yaml
+  Query: /Tests

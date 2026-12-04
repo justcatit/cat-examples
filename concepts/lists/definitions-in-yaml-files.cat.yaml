@@ -1,0 +1,21 @@
+# Data sources, queries and tests, each kind in a file of its own. The project file only says
+# where to read them from. Paths are relative to this file, and Query is the node of the YAML
+# file to read.
+#
+# The query of queries.yaml is used by a test as a template in tests.yaml, which makes one test
+# per table of the shop; see ../generate-tests-from-metadata/.
+
+Get list of data sources from:
+- Provider: Yaml@1
+  Connection string: connections.yaml
+  Query: /Data sources
+
+Get list of queries from:
+- Provider: Yaml@1
+  Connection string: queries.yaml
+  Query: /Queries
+
+Get list of tests from:
+- Provider: Yaml@1
+  Connection string: tests.yaml
+  Query: /Tests
