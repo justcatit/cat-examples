@@ -70,8 +70,9 @@ passes to CAT from a secret as the variable `CAT_LICENSE_KEY`; CAT reads it by i
 [compare plans](https://docs.justcat.it/compare-plans/) and
 [integrations](https://docs.justcat.it/reference/integrations/).
 
-The step has the shape below, and the platform guides have the whole pipeline: how to install a
-pinned CAT, where the secret lives, how to publish a report.
+The step has the shape below. The whole pipeline, with a pinned CAT installed, the secret in
+its place and a report published, is in [`integrations/`](../../integrations/), one folder per
+platform, and the platform guides walk through it.
 This one was not run; it follows the guide for GitHub Actions, with CAT CLI installed in an earlier step.
 
 ```yaml
@@ -107,6 +108,7 @@ shows it. See [work with secrets](https://docs.justcat.it/how-to-guides/organize
 
 ## Read more
 
+- [`integrations/`](../../integrations/): whole pipeline and scheduler files, per platform.
 - [Integrations](https://docs.justcat.it/reference/integrations/): what a pipeline needs, on one page.
 - [Pipelines and schedulers](https://docs.justcat.it/how-to-guides/pipelines-and-schedulers/): step by step per platform.
 - [Environment variables](../environment-variables/)

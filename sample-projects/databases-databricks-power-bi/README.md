@@ -156,7 +156,7 @@ them.
   to the person who owns the system.
 - **The model tests keep the real DAX.** In the twin each carries a comment with the DAX of
   the real project above the SQL that stands in for it. The model is the one of
-  `data/power-bi/` of this repository.
+  [`data/power-bi/`](../../data/power-bi/) of this repository.
 - **Outputs.** The real project writes one row per test into the table
   `public.cat_test_result` of a PostgreSQL database and a JUnit file `TestResults/cat-junit.xml`;
   a relative path is resolved against the folder of the project file, so the file lands in
@@ -198,7 +198,7 @@ answers.
 To build the landscape: run the two scripts of each source system in its database, then the
 three scripts of `setup/databricks/` in a SQL warehouse (they expect the five tables as CSV
 files in the volume `/Volumes/cat_examples/landing/exports/<table>/`; how they get there is
-your platform's business), then publish the model of `data/power-bi/` to a workspace under
+your platform's business), then publish the model of [`data/power-bi/`](../../data/power-bi/) to a workspace under
 the name `Shop`. Then:
 
 ```
@@ -237,7 +237,8 @@ secret `CAT_LICENSE_KEY`, and publishes the JUnit file as a check.
 A run inside
 GitHub Actions is an autonomous run and needs the Enterprise plan, unlocked by that key; see
 [CAT in GitHub Actions](https://docs.justcat.it/how-to-guides/pipelines-and-schedulers/cat-in-github-actions/)
-and [Integrations](https://docs.justcat.it/reference/integrations/).
+and [Integrations](https://docs.justcat.it/reference/integrations/). The same jobs on other
+platforms are in [`integrations/`](../../integrations/).
 
 ## What was run, and what was not
 

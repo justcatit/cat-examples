@@ -15,10 +15,55 @@ of projects that work.
 | [`starting-projects/`](starting-projects/) | A small project per technology. Copy the folder, change the connection, and you have a project that runs against your own data. |
 | [`testing-patterns/`](testing-patterns/) | What to test and how: the shapes most data tests take, each as a project with its data. |
 | [`concepts/`](concepts/) | How a project is put together, one idea per folder. |
+| [`integrations/`](integrations/) | The pipeline and scheduler code that runs a project unattended: whole files you copy, one folder per platform. |
 | [`sample-projects/`](sample-projects/) | Whole projects as a data team would keep them, testing a solution from its sources to its reports. |
-| [`data/`](data/) | The small data set the examples share: CSV files and two workbooks. |
+| [`data/`](data/) | The small data set the examples share: CSV files, two workbooks and a Power BI project. |
 
-This is the beginning: more examples are being added to every folder.
+### Starting projects
+
+One folder per technology, from CSV files to Snowflake, and one project with several
+technologies: the [list](starting-projects/) says which of them we ran against a real system.
+
+### Testing patterns
+
+| Folder | The question it answers |
+|---|---|
+| [`find-problems/`](testing-patterns/find-problems/) | Which rows break a rule? The shape most data tests have. |
+| [`smoke-tests/`](testing-patterns/smoke-tests/) | Is there data where data should be? |
+| [`compare-data-across-systems/`](testing-patterns/compare-data-across-systems/) | Do two systems hold the same data? |
+| [`incremental-loads/`](testing-patterns/incremental-loads/) | Did a load that takes only what changed skip, miss or double anything? |
+| [`schemas-and-metadata/`](testing-patterns/schemas-and-metadata/) | Are the tables and columns the ones the design says? |
+| [`compliance-rules/`](testing-patterns/compliance-rules/) | Is an erased person gone, is a column masked, is nothing kept too long? |
+| [`files-before-the-load/`](testing-patterns/files-before-the-load/) | Is a delivered file fit to be loaded? |
+
+### Concepts
+
+| Folder | What it shows |
+|---|---|
+| [`expectations/`](concepts/expectations/) | The five expectations, each with a test that passes and one that fails. |
+| [`generate-tests-from-metadata/`](concepts/generate-tests-from-metadata/) | One test written once and run for every table. |
+| [`environment-variables/`](concepts/environment-variables/) | Paths, dates, hosts and passwords kept outside the project file. |
+| [`organize-tests/`](concepts/organize-tests/) | Tests in one file or split over several, and how to run a part of them. |
+| [`lists/`](concepts/lists/) | Tests, data sources and queries kept in a workbook, a CSV file or a database table. |
+| [`outputs/`](concepts/outputs/) | Where the results of a run go: files and a table with the history. |
+| [`pipeline-and-studio/`](concepts/pipeline-and-studio/) | One project file for CAT Studio and for a pipeline. |
+
+### Integrations
+
+Azure DevOps, GitHub Actions, GitLab, Jenkins, cron, Windows Task Scheduler, SQL Server Agent
+and Apache Airflow: the [list](integrations/) has a folder for each.
+
+### Sample projects
+
+| Folder | What it tests |
+|---|---|
+| [`insurance/`](sample-projects/insurance/) | An insurance portfolio that arrives as Excel exports from three systems. |
+| [`files-sql-server-power-bi/`](sample-projects/files-sql-server-power-bi/) | A web shop from its files through SQL Server to its Power BI report. |
+| [`databases-databricks-power-bi/`](sample-projects/databases-databricks-power-bi/) | Three source databases, a Databricks lakehouse and a Power BI model. |
+| [`migration/`](sample-projects/migration/) | A warehouse moved from SQL Server to Databricks, wave by wave. |
+
+The last three come as a pair: the project on its real stack, and a twin on files that runs
+after a clone.
 
 ## Run an example
 

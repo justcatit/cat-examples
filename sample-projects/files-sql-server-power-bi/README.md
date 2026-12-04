@@ -211,6 +211,7 @@ pass, and the next step publishes the JUnit file to the Tests tab all the same. 
 of this sample every run goes red, because tests fail on the planted flaws. A run inside a
 pipeline needs the Enterprise plan and its license key
 ([CAT in Azure DevOps Pipelines](https://docs.justcat.it/how-to-guides/pipelines-and-schedulers/cat-in-azure-devops-pipelines/)).
+Pipelines for other platforms are in [`integrations/`](../../integrations/).
 
 ### What was run, and what was not
 
