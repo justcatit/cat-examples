@@ -1,0 +1,45 @@
+# A starting project for PostgreSQL.
+# Copy this folder, set the environment variables the README lists, and replace the last test with a test on your own tables.
+
+Data sources:
+# The connection string takes every value from an environment variable, so no host name or secret is written in this file.
+# CAT replaces %NAME% with the value of the variable NAME.
+- Name: Database
+  Provider: Postgres@1
+  Technology: PostgreSql
+  Connection string: >
+    Host=%CAT_EXAMPLE_POSTGRES_HOST%;
+    Database=%CAT_EXAMPLE_POSTGRES_DATABASE%;
+    Username=%CAT_EXAMPLE_POSTGRES_USER%;
+    Password=%CAT_EXAMPLE_POSTGRES_PASSWORD%;
+
+Tests:
+# The connectivity test: it asks for no table, so it passes as soon as the connection works. A `Description` says what is wrong when the test fails; it is printed with the failure.
+- Suite: Connectivity
+  Name: The connection answers
+  Description: The query returned nothing, although it asks for no table. The connection opens, but PostgreSQL did not answer a query.
+  Data source: Database
+  Query: SELECT 'cat' AS answer
+  Expectation: set is not empty
+
+# A realistic first test, written against the platform's own catalog, so that it works on any database without your tables.
+# Replace it with a test on one of your own tables.
+- Suite: Structure
+  Name: No table is without a primary key
+  Description: A table has no primary key. Nothing stops the same row from being in it twice, and every join to it can multiply rows.
+  Data source: Database
+  # The system catalog, not information_schema: an account that may only read sees no
+  # constraints there, and every table would look as if it had no primary key.
+  Query: |
+    SELECT n.nspname AS table_schema, c.relname AS table_name
+    FROM pg_catalog.pg_class AS c
+    JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'p')
+      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+      AND n.nspname NOT LIKE 'pg_toast%'
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint AS k
+        WHERE k.conrelid = c.oid AND k.contype = 'p'
+      )
+    ORDER BY 1, 2
+  Expectation: set is empty

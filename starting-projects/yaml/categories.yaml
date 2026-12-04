@@ -1,0 +1,14 @@
+# The product categories of the shop, invented, as a YAML file CAT can test.
+Categories:
+- Name: Coffee
+  Description: Whole beans and ground coffee
+- Name: Tea
+  Description: Loose leaf and bagged tea
+- Name: Equipment
+  Description: Grinders, kettles and brewers
+- Name: Accessories
+  Description: Filters, scales and storage
+- Name: Tableware
+  Description: Cups and mugs
+- Name: Gifts
+  Description: Sets and vouchers

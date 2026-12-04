@@ -1,0 +1,38 @@
+# A starting project for Snowflake.
+# Copy this folder, set the environment variables the README lists, and replace the last test with a test on your own tables.
+
+Data sources:
+# The connection string takes every value from an environment variable, so no host name or secret is written in this file.
+# CAT replaces %NAME% with the value of the variable NAME.
+- Name: Database
+  Provider: Snowflake@1
+  Technology: Snowflake
+  Connection string: >
+    account=%CAT_EXAMPLE_SNOWFLAKE_ACCOUNT%;
+    user=%CAT_EXAMPLE_SNOWFLAKE_USER%;
+    password=%CAT_EXAMPLE_SNOWFLAKE_PASSWORD%;
+    db=%CAT_EXAMPLE_SNOWFLAKE_DATABASE%;
+    schema=%CAT_EXAMPLE_SNOWFLAKE_SCHEMA%;
+
+Tests:
+# The connectivity test: it asks for no table, so it passes as soon as the connection works. A `Description` says what is wrong when the test fails; it is printed with the failure.
+- Suite: Connectivity
+  Name: The connection answers
+  Description: The query returned nothing, although it asks for no table. The connection opens, but Snowflake did not answer a query.
+  Data source: Database
+  Query: SELECT 'cat' AS answer
+  Expectation: set is not empty
+
+# A realistic first test, written against the platform's own catalog, so that it works on any database without your tables.
+# Replace it with a test on one of your own tables.
+- Suite: Structure
+  Name: The database has at least one table
+  Description: The database holds no table. The load has not run, or the connection points at the wrong database.
+  Data source: Database
+  Query: |
+    SELECT table_schema, table_name
+    FROM information_schema.tables
+    WHERE table_type = 'BASE TABLE'
+      AND table_schema <> 'INFORMATION_SCHEMA'
+    LIMIT 1
+  Expectation: set is not empty
