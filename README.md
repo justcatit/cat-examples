@@ -68,7 +68,9 @@ after a clone.
 ## Run an example
 
 1. Install CAT CLI: [installation](https://docs.justcat.it/reference/cat-cli/installation/).
-   It runs on Windows and Linux, and on macOS as a preview.
+   It runs on Windows and Linux, and on macOS as a preview. The examples were run with CAT
+   CLI 3.3.0; use that version or a newer one. An older CAT does not know everything they use
+   and ends some of their tests with Error.
 2. Sign in once, in two steps. The first sends a code to your e-mail, the second uses it:
 
    ```
@@ -76,7 +78,10 @@ after a clone.
    catcli signin --email you@example.com --code 123456
    ```
 
-   More in [signin](https://docs.justcat.it/reference/cat-cli/signin/).
+   More in [signin](https://docs.justcat.it/reference/cat-cli/signin/). With an Enterprise
+   license key you skip this step: put the key into the environment variable
+   `CAT_LICENSE_KEY`, and CAT needs no sign-in
+   ([the license key](https://docs.justcat.it/reference/integrations/#sign-in-the-license-key)).
 3. Clone this repository and run a project:
 
    ```
@@ -95,7 +100,8 @@ The same project files open in [CAT Studio](https://docs.justcat.it/get-started/
 the Windows desktop application, where you run one test with a click and see its rows.
 
 Every README says whether its example runs right after a clone. Those that do run on the
-free Starter plan, when you run them yourself on your own machine. A run inside a container
+free Starter plan, when you run them yourself on your own machine; the plan has 500 checks a
+day, and a test that passes or fails is one check. A run inside a container
 or a pipeline needs the Enterprise plan. What each plan includes is on
 [Compare plans](https://docs.justcat.it/compare-plans/).
 

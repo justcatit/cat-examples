@@ -6,7 +6,7 @@ Installing CAT and signing in are in the [README of the repository](../../README
 
 **Runs after a clone:** yes, started from this folder. A relative `DataSource` is resolved against the folder CAT is started from, not against the project file.
 
-**Run by us against a real system:** yes, the project is run as written; a DuckDB file is a file, not a system.
+**Run by us against a real system:** yes, the project is run as written; DuckDB has no server, the database is a file of this folder.
 
 ```
 cd starting-projects/duckdb
