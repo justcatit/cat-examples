@@ -1,0 +1,61 @@
+table Customer
+	lineageTag: 078e1729-fe5c-5ba7-899c-506d9761ad30
+
+	column 'Customer key'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 03097049-4617-59f0-8a77-449fff477877
+		summarizeBy: none
+		sourceColumn: Customer key
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Customer id'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: bb15fa6c-bda6-517d-b6ed-b5af67111323
+		summarizeBy: none
+		sourceColumn: Customer id
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Customer name'
+		dataType: string
+		lineageTag: 7dac0b55-b382-5075-93ce-aceff05b0e46
+		summarizeBy: none
+		sourceColumn: Customer name
+
+		annotation SummarizationSetBy = Automatic
+
+	column Country
+		dataType: string
+		lineageTag: 79907df9-e9f0-5939-a3d3-97d7e738afc3
+		summarizeBy: none
+		sourceColumn: Country
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Created on'
+		dataType: dateTime
+		formatString: Short Date
+		lineageTag: b8fbf758-5ce3-5cf0-a98e-253eb2254bba
+		summarizeBy: none
+		sourceColumn: Created on
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	partition Customer = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(DataUrl, [RelativePath = DataPath & "warehouse/dim_customer.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Kept = Table.SelectColumns(Headers, {"customer_key", "customer_id", "customer_name", "country", "created_on"}),
+				    Typed = Table.TransformColumnTypes(Kept, {{"customer_key", Int64.Type}, {"customer_id", Int64.Type}, {"customer_name", type text}, {"country", type text}, {"created_on", type date}}, "en-US"),
+				    Renamed = Table.RenameColumns(Typed, {{"customer_key", "Customer key"}, {"customer_id", "Customer id"}, {"customer_name", "Customer name"}, {"country", "Country"}, {"created_on", "Created on"}})
+				in
+				    Renamed

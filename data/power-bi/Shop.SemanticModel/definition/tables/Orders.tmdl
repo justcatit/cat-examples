@@ -1,0 +1,85 @@
+table Orders
+	lineageTag: 1f4ebb56-d860-5fb4-82d8-1719e0aabd4f
+
+	/// Order totals without the cancelled orders.
+	measure Revenue = CALCULATE(SUM(Orders[Total]), Orders[Status] <> "cancelled")
+		formatString: #,0.00
+		lineageTag: f2915205-b508-5ecd-aa71-3b52f65563f8
+
+	/// Orders of every status, cancelled ones included.
+	measure 'Orders count' = COUNTROWS(Orders)
+		formatString: 0
+		lineageTag: d70b5d86-575b-5a21-91fc-ae259a1edfa3
+
+	/// Revenue divided by the number of orders that are not cancelled.
+	measure 'Average order value' = DIVIDE([Revenue], CALCULATE(COUNTROWS(Orders), Orders[Status] <> "cancelled"))
+		formatString: #,0.00
+		lineageTag: 5dfd7838-095b-561f-b5d8-c5589b7140a0
+
+	/// Revenue of the 30 days that end with the newest order, not with today, so that the answer does not change with the day it is asked.
+	measure 'Revenue last 30 days' =
+			VAR newest = CALCULATE(MAX(Orders[Order date]), ALL(Orders))
+			RETURN CALCULATE([Revenue], DATESINPERIOD('Date'[Date], newest, -30, DAY))
+		formatString: #,0.00
+		lineageTag: e4bbe468-66bc-5d55-9f33-3b3588ee053b
+
+	column 'Order id'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 81d717dc-22ce-5a1d-a8dd-6cf24c190de6
+		summarizeBy: none
+		sourceColumn: Order id
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Customer key'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 03097049-4617-59f0-8a77-449fff477877
+		summarizeBy: none
+		sourceColumn: Customer key
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Order date'
+		dataType: dateTime
+		formatString: Short Date
+		lineageTag: f3dbf9b0-90a8-5002-8609-67eda51362ec
+		summarizeBy: none
+		sourceColumn: Order date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Status
+		dataType: string
+		lineageTag: 53d5ddb7-cbbf-5620-a017-f8b4176c363e
+		summarizeBy: none
+		sourceColumn: Status
+
+		annotation SummarizationSetBy = Automatic
+
+	column Total
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 5ce3b80e-0653-5639-a1e4-e1a06315fa28
+		summarizeBy: none
+		sourceColumn: Total
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Orders = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(DataUrl, [RelativePath = DataPath & "warehouse/fact_orders.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Kept = Table.SelectColumns(Headers, {"order_id", "customer_key", "order_date", "order_status", "order_total"}),
+				    Typed = Table.TransformColumnTypes(Kept, {{"order_id", Int64.Type}, {"customer_key", Int64.Type}, {"order_date", type date}, {"order_status", type text}, {"order_total", type number}}, "en-US"),
+				    OneRowPerOrder = Table.Distinct(Typed, {"order_id"}),
+				    Renamed = Table.RenameColumns(OneRowPerOrder, {{"order_id", "Order id"}, {"customer_key", "Customer key"}, {"order_date", "Order date"}, {"order_status", "Status"}, {"order_total", "Total"}})
+				in
+				    Renamed
