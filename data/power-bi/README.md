@@ -16,10 +16,6 @@ tests it against the warehouse.
 
 ## How it reads the data
 
-The files the model reads are on `main` of the public repository only once this change is
-merged. Until then a refresh from the default address fails for the files of `warehouse/` and
-for `dim_product.csv`; point the two parameters below at a copy that has them.
-
 Each table of the model reads one CSV file from the web, from the public repository: the
 three files of [`warehouse/`](../warehouse/) and `dim_product.csv` of this folder. Nothing
 needs a path to be set. The address is in two parameters of the model:
@@ -91,11 +87,9 @@ once here.
 
 ## What was checked
 
-A copy of the project was published as a semantic model and a report to a test workspace of
-Power BI. The service accepted both definitions, a refresh completed, and every statement above
-was run against the model and returned the values shown. Two things differ from the project as
-it stands here, because the files were not yet on `main` of the repository when this was
-checked: the tables of the copy held the content of the files inside the model, and a table of
-the copy read `shop/customers.csv` from `main` over the web, the same way the tables of this
-project do, to check that a refresh from the web source works. How the report looks when
-rendered was not checked.
+The project as it stands here was published as a semantic model and a report to a test
+workspace of Power BI. The service accepted both definitions, the web source took an Anonymous
+credential, a refresh read the four files from `main` of this repository and completed, and
+every statement above was run against the refreshed model and returned the values shown. How
+the report looks when rendered was not checked, and the project was not opened in Power BI
+Desktop.
