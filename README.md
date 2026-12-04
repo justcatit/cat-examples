@@ -100,8 +100,7 @@ The same project files open in [CAT Studio](https://docs.justcat.it/get-started/
 the Windows desktop application, where you run one test with a click and see its rows.
 
 Every README says whether its example runs right after a clone. Those that do run on the
-free Starter plan, when you run them yourself on your own machine; the plan has 500 checks a
-day, and a test that passes or fails is one check. A run inside a container
+free Starter plan, when you run them yourself on your own machine. A run inside a container
 or a pipeline needs the Enterprise plan. What each plan includes is on
 [Compare plans](https://docs.justcat.it/compare-plans/).
 
