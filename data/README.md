@@ -1,17 +1,18 @@
 # The data the examples share
 
 A small web shop that sells coffee and tea, and the files around it: the warehouse it is
-loaded into, the design of that warehouse, a delivery from a partner, and the records the
-shop keeps about personal data. Everything in them is invented. E-mail addresses use
+loaded into, the design of that warehouse, a delivery from a partner, the records the
+shop keeps about personal data, and a Power BI project that reports on the warehouse. Everything in them is invented. E-mail addresses use
 `example.com`.
 
 | Folder | What it holds | Used by |
 |---|---|---|
 | [`shop/`](shop/) | The shop itself, five CSV files | most examples |
-| [`warehouse/`](warehouse/) | The shop as loaded into a warehouse, three CSV files | [smoke tests](../testing-patterns/smoke-tests/), [compare data across systems](../testing-patterns/compare-data-across-systems/), [incremental loads](../testing-patterns/incremental-loads/), [schemas and metadata](../testing-patterns/schemas-and-metadata/), [compliance rules](../testing-patterns/compliance-rules/) |
-| [`reference/`](reference/) | The design of the warehouse, a workbook | [schemas and metadata](../testing-patterns/schemas-and-metadata/) |
-| [`delivery/`](delivery/) | A partner's delivery of one day, a CSV file and a workbook | [files before the load](../testing-patterns/files-before-the-load/) |
+| [`warehouse/`](warehouse/) | The shop as loaded into a warehouse, three CSV files | [smoke tests](../testing-patterns/smoke-tests/), [compare data across systems](../testing-patterns/compare-data-across-systems/), [incremental loads](../testing-patterns/incremental-loads/), [schemas and metadata](../testing-patterns/schemas-and-metadata/), [compliance rules](../testing-patterns/compliance-rules/), [expectations](../concepts/expectations/), [several technologies](../starting-projects/several-technologies/), the sample projects [files, SQL Server, Power BI](../sample-projects/files-sql-server-power-bi/), [databases, Databricks, Power BI](../sample-projects/databases-databricks-power-bi/) and [migration](../sample-projects/migration/) |
+| [`reference/`](reference/) | The design of the warehouse, a workbook | [schemas and metadata](../testing-patterns/schemas-and-metadata/), the starting projects [Excel](../starting-projects/excel/) and [several technologies](../starting-projects/several-technologies/), the sample project [files, SQL Server, Power BI](../sample-projects/files-sql-server-power-bi/) |
+| [`delivery/`](delivery/) | A partner's delivery of one day, a CSV file and a workbook | [files before the load](../testing-patterns/files-before-the-load/), the sample project [files, SQL Server, Power BI](../sample-projects/files-sql-server-power-bi/) |
 | [`compliance/`](compliance/) | Erasure requests, an export for an analytics agency, retention periods | [compliance rules](../testing-patterns/compliance-rules/) |
+| [`power-bi/`](power-bi/) | A Power BI project on the warehouse: a semantic model and a report with one page | the sample projects [files, SQL Server, Power BI](../sample-projects/files-sql-server-power-bi/) and [databases, Databricks, Power BI](../sample-projects/databases-databricks-power-bi/), the starting project [Power BI Desktop](../starting-projects/power-bi-desktop/) |
 
 ## `shop/`
 
@@ -71,6 +72,12 @@ marketplace sends with them.
 
 Four of the five requests were carried out properly: their customers, 51 to 54, are in no
 file any more. The fifth is customer 23, see the flaws below.
+
+## `power-bi/`
+
+`Shop.pbip`, a Power BI project with a semantic model of the warehouse and a report with one
+page. Its tables read the files of `warehouse/` from this repository over the web. The
+tables, the measures and what they return are in its [README](power-bi/).
 
 ## The flaws
 

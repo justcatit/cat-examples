@@ -47,7 +47,7 @@ catcli run -p power-bi-desktop.cat.yaml -l Error
 
 What `run` prints depends on your system, so no totals are shown here: we did not run this project against Power BI Desktop. When it connects, each test ends as Passed, Failed or Error; [Results](https://docs.justcat.it/reference/tests/results/) says what each means.
 
-Power BI Desktop runs on Windows only; on Linux and macOS the project opens (`show`) and cannot run. It works with whatever model you have open in Power BI Desktop; a ready model to try it on is being added to this repository with the sample projects.
+Power BI Desktop runs on Windows only; on Linux and macOS the project opens (`show`) and cannot run. It works with whatever model you have open in Power BI Desktop; a ready model to try it on is the shop's Power BI project of this repository, [`data/power-bi/`](../../data/power-bi/): open `Shop.pbip` in Power BI Desktop.
 
 ## What is in the project
 

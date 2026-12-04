@@ -217,7 +217,8 @@ strings, readable by the user only. The exit code of the script is the exit code
 A run from cron is an autonomous run and needs the Enterprise plan, unlocked by the license
 key `CAT_LICENSE_KEY`; see
 [CAT in cron](https://docs.justcat.it/how-to-guides/pipelines-and-schedulers/cat-in-cron/) and
-[Integrations](https://docs.justcat.it/reference/integrations/).
+[Integrations](https://docs.justcat.it/reference/integrations/). Other schedulers and pipelines
+are in [`integrations/`](../../integrations/).
 
 ## What was run, and what was not
 
