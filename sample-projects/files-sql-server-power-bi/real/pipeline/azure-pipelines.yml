@@ -1,0 +1,102 @@
+# Runs the real project of this folder with CAT CLI in an Azure DevOps pipeline, and publishes its
+# JUnit file to the Tests tab. Three kinds of run, told apart by what started the pipeline:
+#
+#   after a load   when the pipeline named under resources (Load warehouse) completes, or when started
+#                  by hand: catcli run -i after-every-load, the cheap tests that say whether the load
+#                  went wrong
+#   nightly        the schedule nightly, Monday to Saturday at 3:00 UTC: catcli run -e weekly, every
+#                  test except the ones tagged weekly
+#   weekly         the schedule weekly, Sunday at 3:00 UTC: catcli run, every test
+#
+# If schedules are also set for this pipeline in the web interface, those run and the two below do not.
+#
+# catcli run exits with 10 when a test did not pass, and Azure DevOps fails a step that exits with a
+# code other than 0. The publish step has condition always(), so that it runs after a red step.
+#
+# A run inside a pipeline is an autonomous run: it needs the Enterprise plan, and the license key comes
+# from a secret variable. https://docs.justcat.it/how-to-guides/pipelines-and-schedulers/cat-in-azure-devops-pipelines/
+#
+# The agent must reach SQL Server, the Power BI workspace and the landing folder, so it is a
+# self-hosted Linux agent with bash, curl, sha256sum and tar. Change the pool name to yours.
+
+trigger: none
+
+resources:
+  pipelines:
+  - pipeline: load
+    source: Load warehouse   # the name of the pipeline that loads the warehouse; change it to yours
+    trigger: true
+
+schedules:
+- cron: '0 3 * * 1-6'
+  displayName: nightly
+  branches:
+    include: [main]
+  always: true
+- cron: '0 3 * * 0'
+  displayName: weekly
+  branches:
+    include: [main]
+  always: true
+
+variables:
+# One variable group holds everything the steps read:
+#   CAT_VERSION          the CAT CLI version to install, for example 3.3.0; pinned, so upgrading is one change here
+#   CAT_LICENSE_KEY      the Enterprise license key (secret)
+#   SHOP_FILES           the folder with shop/, delivery/ and reference/ (the landing folder)
+#   SHOP_SQL_CONNECTION  the connection string of the SQL Server database (secret)
+#   PBI_WORKSPACE_URL    the XMLA address of the Power BI workspace, powerbi://api.powerbi.com/v1.0/myorg/<workspace>
+#   PBI_SP_USER          app:<application id>@<tenant id>, the service principal that may read the model
+#   PBI_SP_SECRET        its secret (secret)
+- group: ShopTestVariables
+
+pool:
+  name: ShopPool
+
+steps:
+- checkout: self
+
+- script: |
+    set -e
+    curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz"
+    curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+    sha256sum -c "cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+    mkdir -p "$HOME/.local/opt/catcli" "$HOME/.local/bin"
+    tar -xzf "cat-cli-${CAT_VERSION}-linux-x64.tar.gz" -C "$HOME/.local/opt/catcli"
+    ln -sfn "$HOME/.local/opt/catcli/catcli" "$HOME/.local/bin/catcli"
+    export PATH="$HOME/.local/bin:$PATH"
+    catcli --version
+    # the next steps find catcli on the PATH
+    echo "##vso[task.prependpath]$HOME/.local/bin"
+  displayName: Install CAT CLI
+  workingDirectory: $(Agent.TempDirectory)
+  env:
+    CAT_VERSION: $(CAT_VERSION)
+
+# A scheduled run has Schedule in BUILD_REASON and the display name of its schedule in
+# BUILD_CRONSCHEDULE_DISPLAYNAME. Any other run, after the load or by hand, runs the tests tagged after-every-load.
+- script: |
+    case "$BUILD_REASON/$BUILD_CRONSCHEDULE_DISPLAYNAME" in
+      Schedule/weekly)  catcli run -p shop.cat.yaml -l Error ;;
+      Schedule/nightly) catcli run -p shop.cat.yaml -l Error -e weekly ;;
+      *)                catcli run -p shop.cat.yaml -l Error -i after-every-load ;;
+    esac
+  displayName: Run the tests
+  workingDirectory: $(Build.SourcesDirectory)/sample-projects/files-sql-server-power-bi/real
+  env:
+    # CAT reads these itself: the license key, and every %NAME% of the project file.
+    CAT_LICENSE_KEY: $(CAT_LICENSE_KEY)
+    SHOP_FILES: $(SHOP_FILES)
+    SHOP_SQL_CONNECTION: $(SHOP_SQL_CONNECTION)
+    PBI_WORKSPACE_URL: $(PBI_WORKSPACE_URL)
+    PBI_SP_USER: $(PBI_SP_USER)
+    PBI_SP_SECRET: $(PBI_SP_SECRET)
+
+# The Output of the project writes TestResults/cat-junit.xml next to the project file.
+- task: PublishTestResults@2
+  displayName: Publish test results
+  condition: always()
+  inputs:
+    testResultsFormat: JUnit
+    searchFolder: $(Build.SourcesDirectory)/sample-projects/files-sql-server-power-bi/real/TestResults
+    testResultsFiles: cat-junit.xml

@@ -1,0 +1,5 @@
+Suite,Name,Description,Data source,Query,Expectation,Tags
+Smoke,The shop has orders,The orders file has no rows. The load delivered an empty file.,Shop,"SELECT 1 FROM ""Shop"".""orders"" LIMIT 1",set is not empty,owner-sales
+Validity,Every product has a positive price,A product has a price of zero or less. It would be given away or its sales would count as a loss.,Shop,"SELECT product_id, unit_price FROM ""Shop"".""products"" WHERE unit_price <= 0",set is empty,owner-sales
+Validity,Every payment method is a known one,A payment has a method that is not on the list. The finance report groups by method and would show a group nobody expects.,Shop,"SELECT payment_id, method FROM ""Shop"".""payments"" WHERE method NOT IN ('bank transfer', 'card', 'cash on delivery')",set is empty,owner-finance
+Business rules,No payment is higher than its order,A payment is larger than the total of the order it pays.,Shop,"SELECT p.payment_id, p.order_id, p.amount, o.total FROM ""Shop"".""payments"" AS p JOIN ""Shop"".""orders"" AS o ON o.order_id = p.order_id WHERE p.amount > o.total",set is empty,owner-finance

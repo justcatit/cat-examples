@@ -1,0 +1,10 @@
+layer,table_name
+bronze,customers
+bronze,order_lines
+bronze,orders
+bronze,payments
+bronze,products
+gold,dim_customer
+gold,dim_product
+gold,fact_order_lines
+gold,fact_orders

@@ -1,0 +1,59 @@
+table Product
+	lineageTag: 6a49964b-b48f-512d-a1cc-890b27fcdd14
+
+	column 'Product key'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 63144426-2eed-5be1-814f-adc92a953514
+		summarizeBy: none
+		sourceColumn: Product key
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Product id'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 5bda6ff2-f890-54fb-99c8-9b5db322a426
+		summarizeBy: none
+		sourceColumn: Product id
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Product name'
+		dataType: string
+		lineageTag: b2b9d73c-488a-56b6-9afe-cb9ca9ecb635
+		summarizeBy: none
+		sourceColumn: Product name
+
+		annotation SummarizationSetBy = Automatic
+
+	column Category
+		dataType: string
+		lineageTag: f055e824-f051-58c2-8001-9efff648149a
+		summarizeBy: none
+		sourceColumn: Category
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Unit price'
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 5778f234-6bd2-53f1-a27a-e811a6446a6a
+		summarizeBy: none
+		sourceColumn: Unit price
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Product = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(DataUrl, [RelativePath = DataPath & "power-bi/dim_product.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Kept = Table.SelectColumns(Headers, {"product_key", "product_id", "product_name", "category", "unit_price"}),
+				    Typed = Table.TransformColumnTypes(Kept, {{"product_key", Int64.Type}, {"product_id", Int64.Type}, {"product_name", type text}, {"category", type text}, {"unit_price", type number}}, "en-US"),
+				    Renamed = Table.RenameColumns(Typed, {{"product_key", "Product key"}, {"product_id", "Product id"}, {"product_name", "Product name"}, {"category", "Category"}, {"unit_price", "Unit price"}})
+				in
+				    Renamed

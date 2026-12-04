@@ -1,0 +1,172 @@
+# The shop's old warehouse is moved to a new platform, wave by wave, on files so that it runs
+# after a clone. The real project, in ../real, has the same tests in the same order on SQL
+# Server and Databricks; here they stand in as:
+#
+#   Old warehouse  SQL Server  the files of data/old
+#   New platform   Databricks  the files of data/new, the state after wave 3 of 4
+#
+# The tests are written once and generated from the migration plan, migration_plan.csv in the
+# folder above: one row per table, with the key of the table, the wave it moves in and who
+# owns it. The queries are DuckDB SQL; where they differ from the T-SQL and Databricks SQL of
+# the real project, it is the names and the month.
+
+#====================  Data sources  ==============================================================#
+Data sources:
+# The migration plan is a file of this sample, not a system: the list that decides what is tested.
+- Name: Plan
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../migration_plan.csv
+
+- Name: Old
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: data/old/*.csv
+
+- Name: New
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: data/new/*.csv
+
+# One row per table of the plan: the four templates below write a test for each.
+Queries:
+- Name: Tables of the plan
+  Data source: Plan
+  Query: |
+    SELECT table_name AS TABLE_NAME, key_columns AS KEY_COLUMNS, wave AS WAVE, owner AS OWNER
+    FROM "Plan"."migration_plan"
+    ORDER BY wave, table_name
+
+#====================  Output  ====================================================================#
+# Commented out so that the example runs on the Starter plan.
+# Output:
+# - Database: Results
+#   Table: dbo.CatTestResult
+# - Format: junit
+#   File: TestResults/cat-junit.xml
+
+#====================  Tests  =====================================================================#
+Tests:
+#---  The plan  -----------------------------------------------------------------------------------#
+# The list of tables decides what is tested. A table of the old warehouse that is not in the list
+# would be forgotten by the migration and by every test below.
+
+- Suite: Plan
+  Name: Every table of the old warehouse is in the plan
+  Description: A table of the old warehouse is not in the migration plan, or the plan names a table the old warehouse does not have. A table nobody planned is a table nobody moves, and nobody tests.
+  First data source: Plan
+  First query: SELECT table_name FROM "Plan"."migration_plan"
+  Second data source: Old
+  Second query: |
+    SELECT table_name
+    FROM information_schema.tables
+    WHERE table_schema = 'Old'
+  Expectation: sets match
+  Key: table_name
+  Sort data: true
+  Maximum errors logged: 10
+  Tags: migration, plan, owner-data-team, priority-high, after-every-wave
+
+#---  One test per table of the plan  -------------------------------------------------------------#
+# The four tests below are written once and become one test per table of the plan, for every table
+# of every wave. The tags say which wave a test belongs to: after wave 2, run the tests of waves 1
+# and 2.
+
+- Suite: Structure
+  Test case: Tables
+  Name: "%TABLE_NAME% exists on the new platform"
+  Description: The table %TABLE_NAME% is in wave %WAVE% of the plan, but it is not on the new platform. The wave is not finished, or the table was created under another name.
+  Data source: New
+  Query: |
+    SELECT table_name
+    FROM information_schema.tables
+    WHERE table_schema = 'New' AND table_name = '%TABLE_NAME%'
+  Expectation: set is not empty
+  Metadata: Tables of the plan
+  Tags: migration, wave-%WAVE%, owner-%OWNER%, priority-high, after-every-wave
+
+- Suite: Structure
+  Test case: Columns
+  Name: "%TABLE_NAME% has the columns of the old warehouse"
+  Description: The table %TABLE_NAME% has other columns on the new platform than in the old warehouse. A column was renamed, dropped or moved. Every report that names the column breaks, and the rows below cannot be compared column by column.
+  First data source: Old
+  First query: |
+    SELECT column_name, ordinal_position
+    FROM information_schema.columns
+    WHERE table_schema = 'Old' AND table_name = '%TABLE_NAME%'
+  Second data source: New
+  Second query: |
+    SELECT column_name, ordinal_position
+    FROM information_schema.columns
+    WHERE table_schema = 'New' AND table_name = '%TABLE_NAME%'
+  Expectation: sets match
+  Key: ordinal_position
+  Sort data: true
+  Maximum errors logged: 20
+  Metadata: Tables of the plan
+  Tags: migration, wave-%WAVE%, owner-%OWNER%, priority-high, after-every-wave
+
+- Suite: Counts
+  Name: "%TABLE_NAME% has as many rows as in the old warehouse"
+  Description: The table %TABLE_NAME% has more or fewer rows on the new platform than in the old warehouse. The migration lost rows or copied some twice.
+  First data source: Old
+  First query: SELECT count(*) AS row_count FROM "Old"."%TABLE_NAME%"
+  Second data source: New
+  Second query: SELECT count(*) AS row_count FROM "New"."%TABLE_NAME%"
+  Expectation: sets match
+  Maximum errors logged: 5
+  Metadata: Tables of the plan
+  Tags: migration, wave-%WAVE%, owner-%OWNER%, priority-high, after-every-wave
+
+- Suite: Rows
+  Name: "%TABLE_NAME% holds the rows of the old warehouse"
+  Description: A row of %TABLE_NAME% on the new platform differs from the old warehouse, or is on one side only. The values marked with ! are the ones that differ.
+  First data source: Old
+  First query: SELECT * FROM "Old"."%TABLE_NAME%"
+  Second data source: New
+  Second query: SELECT * FROM "New"."%TABLE_NAME%"
+  Expectation: sets match
+  Key: "%KEY_COLUMNS%"
+  Sort data: true
+  Tolerance: 0.01
+  Maximum errors logged: 10
+  Metadata: Tables of the plan
+  Tags: migration, wave-%WAVE%, owner-%OWNER%, priority-high, after-every-wave
+
+#---  Across tables  ------------------------------------------------------------------------------#
+# What no single table shows: the facts and the dimensions must still fit together, and the sums
+# must still add up. They need the tables of wave 3.
+
+- Suite: Reconciliation
+  Name: Revenue per month is the same in the old and the new warehouse
+  Description: The sum of the order totals of a month differs between the old warehouse and the new platform. The month in the message is wrong in every report that has moved to the new platform.
+  First data source: Old
+  First query: |
+    SELECT strftime(order_date, '%Y-%m') AS month, count(*) AS orders, round(sum(order_total), 2) AS revenue
+    FROM "Old"."fact_orders"
+    GROUP BY strftime(order_date, '%Y-%m')
+    ORDER BY month
+  Second data source: New
+  Second query: |
+    SELECT strftime(order_date, '%Y-%m') AS month, count(*) AS orders, round(sum(order_total), 2) AS revenue
+    FROM "New"."fact_orders"
+    GROUP BY strftime(order_date, '%Y-%m')
+    ORDER BY month
+  Expectation: sets match
+  Key: month
+  Tolerance: 0.01
+  Maximum errors logged: 10
+  Tags: migration, wave-3, owner-finance, priority-high, after-every-wave
+
+- Suite: Reconciliation
+  Name: Every order on the new platform has its customer
+  Description: An order on the new platform points to a customer that is not in the customer dimension there. The dimension was migrated before the facts and lost customers on the way; the order shows as an unknown customer in every report.
+  Data source: New
+  Query: |
+    SELECT o.order_id, o.customer_key
+    FROM "New"."fact_orders" AS o
+    LEFT JOIN "New"."dim_customer" AS c ON c.customer_key = o.customer_key
+    WHERE o.customer_key <> -1 AND c.customer_key IS NULL
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: migration, wave-3, owner-finance, priority-high, after-every-wave

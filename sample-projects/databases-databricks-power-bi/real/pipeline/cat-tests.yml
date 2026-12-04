@@ -1,0 +1,101 @@
+# GitHub Actions workflow that runs the real project. Copy it to .github/workflows/ of your repository.
+#
+# Three things start it, and each runs the tests with the tag that belongs to it:
+#   - the load pipeline, when a load ends: the tests tagged after-every-load run, 23 of the 39.
+#     They are the suites Sources are ready and Structure (the tables of each layer, and the
+#     technical columns of every table), the counts and the last 14 days of the suite Loads,
+#     "Silver holds every order once" and "The model returns revenue".
+#     The load pipeline is yours, not this workflow: its last step sends the event with
+#       POST https://api.github.com/repos/<owner>/<repo>/dispatches
+#       {"event_type": "load-finished"}
+#     and a token that may start workflows in this repository (a classic personal access token
+#     needs the repo scope), kept as a secret on the load side.
+#   - every night at 5:00 UTC, after the night's load (it starts at 1:30 and gold is written at
+#     2:00): the tests tagged nightly (full rows, ids, rules, reconciliation)
+#   - every Monday at 5:30 UTC: the tests tagged weekly (the Power BI model against the sources)
+#   Move the two times when your load runs at another hour.
+#
+# A run inside GitHub Actions needs the Enterprise plan: the license key is the secret CAT_LICENSE_KEY.
+# The version of CAT CLI it installs is the repository variable CAT_VERSION, for example 3.3.0.
+# GitHub starts scheduled workflows only from the default branch.
+name: CAT tests of the shop lakehouse
+
+on:
+  repository_dispatch:
+    types: [load-finished]
+  schedule:
+    - cron: "0 5 * * *"
+    - cron: "30 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Run the tests with this tag
+        default: after-every-load
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  cat:
+    runs-on: ubuntu-latest
+    env:
+      CAT_VERSION: ${{ vars.CAT_VERSION }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Which tests
+        id: which
+        run: |
+          case "${{ github.event.schedule }}" in
+            "0 5 * * *")  tag=nightly ;;
+            "30 5 * * 1") tag=weekly ;;
+            *)           tag="${{ github.event.inputs.tag || 'after-every-load' }}" ;;
+          esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Install CAT CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -e
+          if [ -z "$CAT_VERSION" ]; then
+            echo "::error::The repository variable CAT_VERSION is not set. Set it to the CAT CLI version to install, for example 3.3.0 (Settings, Secrets and variables, Actions, Variables)."
+            exit 1
+          fi
+          curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz"
+          curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+          sha256sum -c "cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+          mkdir -p "$HOME/.local/opt/catcli" "$HOME/.local/bin"
+          tar -xzf "cat-cli-${CAT_VERSION}-linux-x64.tar.gz" -C "$HOME/.local/opt/catcli"
+          ln -sfn "$HOME/.local/opt/catcli/catcli" "$HOME/.local/bin/catcli"
+          export PATH="$HOME/.local/bin:$PATH"
+          catcli --version
+          # the next steps find catcli on the PATH
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # The project file reads every connection from the environment variables below; the
+      # README of the sample lists them. catcli exits with 10 when a test did not pass.
+      - name: Run the tests
+        env:
+          CAT_LICENSE_KEY: ${{ secrets.CAT_LICENSE_KEY }}
+          ORDERS_SYSTEM_CONNECTION: ${{ secrets.ORDERS_SYSTEM_CONNECTION }}
+          CUSTOMER_SYSTEM_CONNECTION: ${{ secrets.CUSTOMER_SYSTEM_CONNECTION }}
+          PRODUCT_SYSTEM_CONNECTION: ${{ secrets.PRODUCT_SYSTEM_CONNECTION }}
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_HTTP_PATH: ${{ secrets.DATABRICKS_HTTP_PATH }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          POWERBI_WORKSPACE_URL: ${{ secrets.POWERBI_WORKSPACE_URL }}
+          POWERBI_USER: ${{ secrets.POWERBI_USER }}
+          POWERBI_SECRET: ${{ secrets.POWERBI_SECRET }}
+          RESULTS_CONNECTION: ${{ secrets.RESULTS_CONNECTION }}
+        run: >
+          catcli run
+          -p sample-projects/databases-databricks-power-bi/real/databases-databricks-power-bi.cat.yaml
+          -i ${{ steps.which.outputs.tag }} -l Error
+
+      # A red step skips what follows it; if: always() publishes the report anyway.
+      - name: Publish the results as a check
+        if: always()
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        with:
+          files: sample-projects/databases-databricks-power-bi/real/TestResults/cat-junit.xml

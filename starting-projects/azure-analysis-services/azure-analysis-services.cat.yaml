@@ -1,0 +1,32 @@
+# A starting project for Azure Analysis Services.
+# Copy this folder, set the environment variables the README lists, and replace the last test with a test on your own tables.
+
+Data sources:
+# The connection string takes every value from an environment variable, so no host name or secret is written in this file.
+# CAT replaces %NAME% with the value of the variable NAME.
+- Name: Model
+  Provider: Dax@2
+  Technology: AzureAnalysisServices
+  Connection string: >
+    Data Source=%CAT_EXAMPLE_AAS_SERVER%;
+    Initial Catalog=%CAT_EXAMPLE_AAS_MODEL%;
+    User ID=%CAT_EXAMPLE_AAS_CLIENT_ID%;
+    Password=%CAT_EXAMPLE_AAS_CLIENT_SECRET%;
+
+Tests:
+# The connectivity test: it asks for no table, so it passes as soon as the connection works. A `Description` says what is wrong when the test fails; it is printed with the failure.
+- Suite: Connectivity
+  Name: The connection answers
+  Description: The query returned nothing, although it asks for no table. The connection opens, but Azure Analysis Services did not answer a query.
+  Data source: Model
+  Query: EVALUATE ROW("answer", "cat")
+  Expectation: set is not empty
+
+# A realistic first test, written against the platform's own catalog, so that it works on any model without your tables.
+# Replace it with a test on one of your own tables.
+- Suite: Structure
+  Name: The model has at least one table
+  Description: The model holds no table. It was published empty, or the connection points at the wrong model.
+  Data source: Model
+  Query: EVALUATE INFO.TABLES()
+  Expectation: set is not empty

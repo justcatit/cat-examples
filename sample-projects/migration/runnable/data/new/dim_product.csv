@@ -1,0 +1,21 @@
+product_key,product_id,product_name,category,unit_price
+1,101,Espresso beans 1 kg,Coffee,18.90
+2,102,Filter beans 1 kg,Coffee,16.50
+3,103,Decaf beans 500 g,Coffee,11.20
+4,104,Green tea 100 g,Tea,7.40
+5,105,Black tea 100 g,Tea,6.90
+6,106,Herbal tea 100 g,Tea,6.20
+7,107,Hand grinder,Equipment,49.00
+8,108,Pour-over kettle,Equipment,64.00
+9,109,French press 1 l,Equipment,29.50
+10,110,Paper filters 100 pcs,Accessories,4.80
+11,111,Milk jug 350 ml,Accessories,12.90
+12,112,Tamper 58 mm,Accessories,21.00
+13,113,"Espresso cups, set of 2",Tableware,15.00
+14,114,"Tea glasses, set of 2",Tableware,13.50
+15,115,Travel mug 400 ml,Tableware,19.90
+16,116,Cleaning tablets 20 pcs,Accessories,8.70
+17,117,Scale with timer,Equipment,34.00
+18,118,Cold brew bottle,Equipment,27.00
+19,119,Chai blend 100 g,Tea,7.90
+20,120,Gift box,Gifts,39.00

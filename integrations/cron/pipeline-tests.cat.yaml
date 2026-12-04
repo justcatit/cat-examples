@@ -1,0 +1,79 @@
+# A small project for pipelines: six tests on the shop data, in two groups.
+#
+#   smoke  Is the data there at all? Cheap, so it runs first.
+#   rules  Do the rules hold? Two of them fail on purpose: the shop data has flaws planted in it.
+#
+# The tags are what the script selects with: `catcli run -i smoke` runs the first group,
+# `catcli run -e smoke` everything else.
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv
+
+Tests:
+#---------------------------------------------  Smoke  ---------------------------------------------#
+- Suite: Smoke
+  Name: The orders file has rows
+  Description: The orders file is empty. It was delivered empty, and every test that reads it fails for the wrong reason.
+  Data source: Shop
+  Query: SELECT 1 FROM "Shop"."orders" LIMIT 1
+  Expectation: set is not empty
+  Tags: smoke
+
+- Suite: Smoke
+  Name: The customers file has rows
+  Description: The customers file is empty. Every test that joins orders to customers fails for the wrong reason.
+  Data source: Shop
+  Query: SELECT 1 FROM "Shop"."customers" LIMIT 1
+  Expectation: set is not empty
+  Tags: smoke
+
+- Suite: Smoke
+  Name: The shop has between 150 and 250 orders
+  Description: The orders file holds far fewer or far more orders than half a year of this shop does. A part of the export is missing, or it was exported twice.
+  Data source: Shop
+  # A count always returns one row, so the test is "set is empty" with HAVING.
+  Query: |
+    SELECT count(*) AS orders
+    FROM "Shop"."orders"
+    HAVING count(*) NOT BETWEEN 150 AND 250
+  Expectation: set is empty
+  Tags: smoke
+
+#---------------------------------------------  Rules  ---------------------------------------------#
+- Suite: Rules
+  Name: Every order belongs to a customer
+  Description: An order points to a customer who is not in the customers file. Its revenue cannot be assigned to anybody.
+  Data source: Shop
+  Query: |
+    SELECT o.order_id, o.customer_id
+    FROM "Shop"."orders" AS o
+    LEFT JOIN "Shop"."customers" AS c ON c.customer_id = o.customer_id
+    WHERE c.customer_id IS NULL
+  Expectation: set is empty
+  Tags: rules
+
+- Suite: Rules
+  Name: Quantities are positive
+  Description: An order line has a quantity of zero or less. Every sum of quantities built on this file is too low.
+  Data source: Shop
+  Query: |
+    SELECT order_id, line_number, quantity
+    FROM "Shop"."order_lines"
+    WHERE quantity <= 0
+  Expectation: set is empty
+  Tags: rules
+
+- Suite: Rules
+  Name: An order id appears once
+  Description: The same order id is in the orders file more than once. Every sum built on this file is too high.
+  Data source: Shop
+  Query: |
+    SELECT order_id, count(*) AS rows_with_this_id
+    FROM "Shop"."orders"
+    GROUP BY order_id
+    HAVING count(*) > 1
+  Expectation: set is empty
+  Tags: rules

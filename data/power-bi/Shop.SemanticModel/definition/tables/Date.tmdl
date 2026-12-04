@@ -1,0 +1,44 @@
+table Date
+	dataCategory: Time
+	lineageTag: d13f626b-70bc-5833-b72d-961dfcd28949
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: Short Date
+		lineageTag: df88d907-7a69-57be-8c8d-af91c99eb4b5
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Date]
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 0c71d689-a2ab-5ebc-b395-e645c9c0aaa3
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Year]
+
+		annotation SummarizationSetBy = Automatic
+
+	column Month
+		dataType: string
+		lineageTag: 9db04ebd-165f-5139-9746-b86f2db725a7
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Month]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Date = calculated
+		mode: import
+		source =
+				ADDCOLUMNS(
+				    CALENDAR(DATE(YEAR(MIN(Orders[Order date])), 1, 1), DATE(YEAR(MAX(Orders[Order date])), 12, 31)),
+				    "Year", YEAR([Date]),
+				    "Month", FORMAT([Date], "yyyy-MM")
+				)

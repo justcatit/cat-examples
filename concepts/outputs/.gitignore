@@ -1,0 +1,4 @@
+# What a run writes: the files of the outputs and the DuckDB file with the history.
+TestResults/
+history.duckdb
+history.duckdb.wal

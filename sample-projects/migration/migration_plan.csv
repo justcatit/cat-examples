@@ -1,0 +1,9 @@
+table_name,key_columns,wave,owner
+dim_country,country_code,1,data-team
+dim_date,date_key,1,data-team
+dim_product,product_key,1,data-team
+dim_customer,customer_key,2,sales
+fact_orders,order_id,3,finance
+fact_order_lines,"order_id, line_number",3,finance
+fact_payments,payment_id,3,finance
+agg_daily_revenue,order_date,4,finance

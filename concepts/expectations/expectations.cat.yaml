@@ -1,0 +1,247 @@
+# The five expectations, each on the smallest test that shows it, once passing and once
+# failing, and then the rule that has no expectation of its own.
+#
+#   set is empty       one query     no row comes back
+#   set is not empty   one query     at least one row comes back
+#   set row count      one query     exactly N rows come back
+#   sets match         two queries   both return the same rows
+#   contains           two queries   the first holds every row of the second, and may hold more
+#
+# Every rule beyond these five is written as a query that returns the rows breaking it, and
+# is tested with "set is empty": see the last suite.
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv
+
+- Name: Warehouse
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/warehouse/*.csv
+
+Tests:
+#---------------------------------------  set is empty  ----------------------------------------#
+- Suite: Set is empty
+  Name: No order is without a date
+  Description: An order has no date. It cannot be put into any month of a report.
+  Data source: Shop
+  Query: |
+    SELECT order_id
+    FROM "Shop"."orders"
+    WHERE order_date IS NULL
+  Expectation: set is empty
+
+- Suite: Set is empty
+  Name: Every customer has an e-mail address
+  Description: A customer has no e-mail address, so the order confirmation cannot reach them.
+  Data source: Shop
+  Query: |
+    SELECT customer_id, name
+    FROM "Shop"."customers"
+    WHERE email IS NULL
+  Expectation: set is empty
+
+#-------------------------------------  set is not empty  --------------------------------------#
+- Suite: Set is not empty
+  Name: The shop has orders
+  Description: The orders file has no rows. The load delivered an empty file.
+  Data source: Shop
+  # One row is enough to prove there is data, so ask for one. CAT stops reading at the first.
+  Query: SELECT 1 FROM "Shop"."orders" LIMIT 1
+  Expectation: set is not empty
+
+- Suite: Set is not empty
+  Name: The shop has orders from July 2026
+  Description: There is no order dated July 2026, so the last month the reports are built on is empty.
+  Data source: Shop
+  Query: |
+    SELECT 1
+    FROM "Shop"."orders"
+    WHERE order_date >= DATE '2026-07-01' AND order_date < DATE '2026-08-01'
+    LIMIT 1
+  Expectation: set is not empty
+
+#--------------------------------------  set row count  ----------------------------------------#
+- Suite: Set row count
+  Name: The shop sells in six product categories
+  Description: The shop has more or fewer product categories than the six the reports are built for.
+  Data source: Shop
+  # Return the members that are counted, not the whole table: CAT reads every row to count them.
+  Query: SELECT DISTINCT category FROM "Shop"."products"
+  Expectation: set row count
+  Expected row count: 6
+
+- Suite: Set row count
+  Name: The shop has customers in five countries
+  Description: The shop has customers in more or fewer countries than the five this test expects. (The shop ships to six; the test is written to fail.)
+  Data source: Shop
+  Query: SELECT DISTINCT country FROM "Shop"."customers"
+  Expectation: set row count
+  Expected row count: 5
+
+#---------------------------------------  sets match  ------------------------------------------#
+# The second set is typed into the test: the data source EnteredData is in every project.
+- Suite: Sets match
+  Name: The countries of the customers are the six we ship to
+  Description: A customer lives in a country the shop does not ship to, or a country it ships to has no customers.
+  First data source: Shop
+  First query: SELECT DISTINCT country FROM "Shop"."customers"
+  Second data source: EnteredData
+  Second query: |
+    country
+    AT
+    CZ
+    DE
+    NL
+    PL
+    SK
+  Expectation: sets match
+  Key: country
+  Sort data: true
+
+- Suite: Sets match
+  Name: The order statuses are the five we know
+  Description: An order has a status that is not on the list of five, or one of the five is never used.
+  First data source: Shop
+  First query: SELECT DISTINCT status FROM "Shop"."orders"
+  Second data source: EnteredData
+  Second query: |
+    status
+    new
+    paid
+    shipped
+    delivered
+    cancelled
+  Expectation: sets match
+  Key: status
+  Sort data: true
+
+#----------------------------------------  contains  -------------------------------------------#
+- Suite: Contains
+  Name: Every order with lines is in the orders file
+  Description: An order line points to an order that is not in the orders file.
+  # The first set is the one that may hold more: orders without a line are fine.
+  First data source: Shop
+  First query: SELECT order_id FROM "Shop"."orders"
+  Second data source: Shop
+  Second query: SELECT DISTINCT order_id FROM "Shop"."order_lines"
+  Expectation: contains
+  Key: order_id
+  Sort data: true
+
+- Suite: Contains
+  Name: Every order of the shop is in the warehouse
+  Description: An order of the shop never reached the warehouse. Its sales are missing in every report built on it.
+  # The warehouse may hold more than the shop: an order the shop deleted stays there.
+  First data source: Warehouse
+  First query: SELECT order_id FROM "Warehouse"."fact_orders"
+  Second data source: Shop
+  Second query: SELECT order_id FROM "Shop"."orders"
+  Expectation: contains
+  Key: order_id
+  Sort data: true
+  Maximum errors logged: 10
+
+#--------------------------  a rule with no expectation of its own  ----------------------------#
+# Keep the query that computes the number, add the condition that means "wrong", expect
+# "set is empty". When the test fails, the row that comes back carries the actual value.
+
+- Suite: Rules written in SQL
+  Test case: Count between two numbers
+  Name: The shop has between 190 and 210 orders
+  Description: The orders file has fewer or more orders than a normal load holds. Part of the load was lost or loaded twice.
+  Data source: Shop
+  Query: |
+    SELECT count(*) AS orders
+    FROM "Shop"."orders"
+    HAVING count(*) NOT BETWEEN 190 AND 210
+  Expectation: set is empty
+
+- Suite: Rules written in SQL
+  Test case: Count between two numbers
+  Name: The shop has between 5 and 15 products
+  Description: The product list has fewer or more products than the shop has ever sold.
+  Data source: Shop
+  Query: |
+    SELECT count(*) AS products
+    FROM "Shop"."products"
+    HAVING count(*) NOT BETWEEN 5 AND 15
+  Expectation: set is empty
+
+- Suite: Rules written in SQL
+  Test case: Sum within a percent
+  Name: The warehouse revenue is within 1 percent of the shop
+  Description: The total of all orders in the warehouse is further from the shop than the load may explain.
+  Data source: Warehouse
+  Query: |
+    SELECT round(w.revenue, 2) AS warehouse, round(s.revenue, 2) AS shop
+    FROM (SELECT sum(order_total) AS revenue FROM "Warehouse"."fact_orders") AS w,
+         (SELECT sum(total) AS revenue FROM "Shop"."orders") AS s
+    WHERE abs(w.revenue - s.revenue) > 0.01 * s.revenue
+  Expectation: set is empty
+
+- Suite: Rules written in SQL
+  Test case: Sum within a percent
+  Name: June revenue is within 10 percent of May
+  Description: The revenue of June is more than 10 percent away from May. Check whether a load of one of the months is incomplete.
+  Data source: Shop
+  Query: |
+    SELECT round(may, 2) AS may, round(june, 2) AS june
+    FROM (SELECT sum(total) FILTER (WHERE order_date >= DATE '2026-05-01' AND order_date < DATE '2026-06-01') AS may,
+                 sum(total) FILTER (WHERE order_date >= DATE '2026-06-01' AND order_date < DATE '2026-07-01') AS june
+          FROM "Shop"."orders")
+    WHERE abs(june - may) > 0.10 * may
+  Expectation: set is empty
+
+- Suite: Rules written in SQL
+  Test case: No gap in a sequence
+  Name: The line numbers of an order have no gap
+  Description: An order has lines 1 and 3 but not 2. A line was lost.
+  Data source: Shop
+  Query: |
+    SELECT order_id, count(*) AS lines, max(line_number) AS last_line
+    FROM "Shop"."order_lines"
+    GROUP BY order_id
+    HAVING count(*) <> max(line_number)
+  Expectation: set is empty
+
+- Suite: Rules written in SQL
+  Test case: No gap in a sequence
+  Name: The order numbers in the warehouse have no gap
+  Description: An order number is missing between the first and the last. The order was never loaded.
+  Data source: Warehouse
+  Query: |
+    SELECT order_id + 1 AS missing_from
+    FROM (SELECT DISTINCT order_id FROM "Warehouse"."fact_orders") AS o
+    WHERE order_id < (SELECT max(order_id) FROM "Warehouse"."fact_orders")
+      AND NOT EXISTS (SELECT 1 FROM "Warehouse"."fact_orders" AS n WHERE n.order_id = o.order_id + 1)
+    ORDER BY missing_from
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Log number of errors: true
+
+- Suite: Rules written in SQL
+  Test case: At most N
+  Name: At most 30 orders are cancelled
+  Description: More than 30 orders are cancelled. Customers leave, or the checkout has a problem.
+  Data source: Shop
+  Query: |
+    SELECT count(*) AS cancelled
+    FROM "Shop"."orders"
+    WHERE status = 'cancelled'
+    HAVING count(*) > 30
+  Expectation: set is empty
+
+- Suite: Rules written in SQL
+  Test case: At most N
+  Name: At most 20 orders are cancelled
+  Description: More than 20 orders are cancelled. Customers leave, or the checkout has a problem.
+  Data source: Shop
+  Query: |
+    SELECT count(*) AS cancelled
+    FROM "Shop"."orders"
+    WHERE status = 'cancelled'
+    HAVING count(*) > 20
+  Expectation: set is empty

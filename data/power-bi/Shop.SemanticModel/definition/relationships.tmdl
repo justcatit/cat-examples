@@ -1,0 +1,15 @@
+relationship 712874de-9f7e-58a1-bb76-81b3f111c2a9
+	fromColumn: Orders.'Order date'
+	toColumn: Date.Date
+
+relationship e9acdb30-a7ab-5171-a035-ac34051588bb
+	fromColumn: Orders.'Customer key'
+	toColumn: Customer.'Customer key'
+
+relationship 56fd612e-2fb6-56ce-89b2-6b387e7aac46
+	fromColumn: 'Order lines'.'Order id'
+	toColumn: Orders.'Order id'
+
+relationship 7a984e5a-0cb1-5a16-8294-9ca6d1d7198b
+	fromColumn: 'Order lines'.'Product id'
+	toColumn: Product.'Product id'

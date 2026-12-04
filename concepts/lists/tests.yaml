@@ -1,0 +1,18 @@
+# Tests, kept apart from the data sources and the queries.
+Tests:
+- Suite: Smoke
+  Name: "%TABLE_NAME% has rows"
+  Description: The file %TABLE_NAME%.csv has no rows. It was delivered empty.
+  Data source: Shop
+  Query: SELECT * FROM "Shop"."%TABLE_NAME%" LIMIT 1
+  Expectation: set is not empty
+  Metadata: Tables of the shop
+  Tags: smoke
+
+- Suite: Validity
+  Name: Every product has a positive price
+  Description: A product has a price of zero or less. It would be given away or its sales would count as a loss.
+  Data source: Shop
+  Query: SELECT product_id, unit_price FROM "Shop"."products" WHERE unit_price <= 0
+  Expectation: set is empty
+  Tags: validity
