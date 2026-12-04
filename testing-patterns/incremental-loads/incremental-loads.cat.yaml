@@ -1,0 +1,116 @@
+# The pattern: a load that takes only what changed goes wrong quietly. A row is skipped,
+# an update is missed, a delete never arrives, a rerun inserts twice, and the load's log
+# says "succeeded" every night. Tests that look at the data on both sides see it.
+#
+#   Detect     counts and sums per day over the last two weeks: cheap, after every load
+#   Detailed   the rows of the last days, with a key, so the message names them
+#   In full    every id ever, once in a while: the only test that finds a row missed months ago
+#
+# The windows are written as dates. The shop's data ends on 26 June 2026, and fixed dates
+# keep the results of this example the same on any day. In a project that tests last
+# night's load, the window is "order_date >= current_date - 14", the same on both sides.
+#
+# This warehouse loads each night the orders of the day before. Its order rows keep the
+# shop's order id and order date, so both sides can be cut by the same rule.
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv
+
+- Name: Warehouse
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/warehouse/*.csv
+
+Tests:
+#-------------------------------------------  Detect  --------------------------------------------#
+- Suite: Incremental load
+  Test case: Detect
+  Name: Orders per day match the shop, last 14 days
+  Description: On the days in the message the warehouse holds a different number of orders, or a different sum, than the shop. A row was skipped, loaded twice, or deleted in the shop after it was loaded.
+  First data source: Warehouse
+  First query: |
+    SELECT order_date, count(*) AS orders, round(sum(order_total), 2) AS total
+    FROM "Warehouse"."fact_orders"
+    WHERE order_date >= DATE '2026-06-13'
+    GROUP BY order_date
+    ORDER BY order_date
+  Second data source: Shop
+  Second query: |
+    SELECT order_date, count(*) AS orders, round(sum(total), 2) AS total
+    FROM "Shop"."orders"
+    WHERE order_date >= DATE '2026-06-13'
+    GROUP BY order_date
+    ORDER BY order_date
+  Expectation: sets match
+  Key: order_date
+  Tolerance: 0.01
+  Maximum errors logged: 14
+  Tags: incremental, after-every-load
+
+#------------------------------------------  Detailed  -------------------------------------------#
+- Suite: Incremental load
+  Test case: Detailed
+  Name: Orders of the last 7 days equal the shop
+  Description: An order of the last seven days differs between the warehouse and the shop, or is on one side only. A row only in the warehouse was deleted in the shop; a value marked with ! is an update the load missed.
+  First data source: Warehouse
+  First query: |
+    SELECT order_id, order_date, order_status, order_total
+    FROM "Warehouse"."fact_orders"
+    WHERE order_date >= DATE '2026-06-20'
+    ORDER BY order_id
+  Second data source: Shop
+  Second query: |
+    SELECT order_id, order_date, status, total
+    FROM "Shop"."orders"
+    WHERE order_date >= DATE '2026-06-20'
+    ORDER BY order_id
+  Expectation: sets match
+  Key: order_id
+  Tolerance: 0.01
+  Maximum errors logged: 20
+  Tags: incremental, after-every-load
+
+- Suite: Incremental load
+  Test case: Detailed
+  Name: No order is loaded twice
+  Description: An order is in the warehouse more than once. A load ran twice, or a rerun inserted what the first run had already loaded. Every sum of the day is too high.
+  Data source: Warehouse
+  Query: |
+    SELECT order_id, count(*) AS copies, min(loaded_at) AS first_load, max(loaded_at) AS last_load
+    FROM "Warehouse"."fact_orders"
+    GROUP BY order_id
+    HAVING count(*) > 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: incremental, after-every-load
+
+- Suite: Incremental load
+  Test case: Detailed
+  Name: No order was loaded later than the night after it was placed
+  Description: An order was loaded more than a day after its order date. The load ran late, or picked the order up only on a later night.
+  Data source: Warehouse
+  Query: |
+    SELECT order_id, order_date, loaded_at
+    FROM "Warehouse"."fact_orders"
+    WHERE CAST(loaded_at AS DATE) > order_date + 1
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: incremental, after-every-load
+
+#-------------------------------------------  In full  -------------------------------------------#
+- Suite: Incremental load
+  Test case: In full
+  Name: Every order the shop ever had is in the warehouse
+  Description: An order of the shop is not in the warehouse, however old it is. The tests on the last days cannot see a row the load skipped months ago; this one can.
+  # "contains": every row of the second set must be in the first. The first may hold more.
+  First data source: Warehouse
+  First query: SELECT DISTINCT order_id FROM "Warehouse"."fact_orders" ORDER BY order_id
+  Second data source: Shop
+  Second query: SELECT order_id FROM "Shop"."orders" ORDER BY order_id
+  Expectation: first contains second
+  Key: order_id
+  Maximum errors logged: 20
+  Tags: incremental, weekly

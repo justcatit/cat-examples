@@ -73,6 +73,7 @@ Tests:
   Query: |
     SELECT customer_id, name
     FROM "Shop"."customers"
+    -- An empty cell of a CSV file is read as NULL. The second condition is for a cell of spaces.
     WHERE email IS NULL OR trim(email) = ''
   Expectation: set is empty
   Tags: completeness

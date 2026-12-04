@@ -1,0 +1,4 @@
+data_source,table_name,date_column,keep_years
+Shop,orders,order_date,10
+Shop,payments,paid_on,10
+Compliance,erasure_requests,completed_on,3

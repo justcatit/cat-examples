@@ -1,0 +1,116 @@
+# The pattern: before the data is right, the structure has to be. The design is a workbook,
+# what was built is in the engine's catalog, and both can be queried. So the structure is
+# tested like data: one query reads the design, one reads the catalog, and CAT compares them.
+#
+#   First query    the design: the tables and columns it says exist, with their types
+#   Second query   the catalog: information_schema.tables and information_schema.columns
+#   Expectation    sets match
+#
+# Structure breaks before data does: a column renamed, a type changed by a tool, a new table
+# without its technical columns. The loads run green until something downstream falls over.
+
+Data sources:
+# What the design says the warehouse holds: sheet "Tables" and sheet "Columns".
+# Normalize column names turns the headers into names a query can use without quotes:
+# "Table name" becomes table_name.
+- Name: Design
+  Provider: Excel@2
+  Technology: Excel
+  Connection string: ../../data/reference/design.xlsx
+  Normalize column names: true
+
+# What was delivered. information_schema lists the files of this data source as tables,
+# with table_schema = 'Warehouse'.
+- Name: Warehouse
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/warehouse/*.csv
+
+Queries:
+# Feeds the template below: one row per table that was delivered.
+- Name: Warehouse tables
+  Data source: Warehouse
+  Query: |
+    SELECT table_name AS TABLE_NAME
+    FROM information_schema.tables
+    WHERE table_schema = 'Warehouse'
+    ORDER BY table_name
+
+Tests:
+#---------------------------------------  The design  --------------------------------------------#
+- Suite: Structure
+  Test case: The design
+  Name: The warehouse has the tables of the design
+  Description: A table of the design was not delivered, or a table was delivered that the design does not know.
+  First data source: Design
+  First query: SELECT table_name FROM "Design"."Tables"
+  Second data source: Warehouse
+  Second query: |
+    SELECT table_name
+    FROM information_schema.tables
+    WHERE table_schema = 'Warehouse'
+  Expectation: sets match
+  Key: table_name
+  Sort data: true
+  Maximum errors logged: 10
+  Tags: structure
+
+- Suite: Structure
+  Test case: The design
+  Name: Every column has the name and the type of the design
+  Description: A column of the design is missing in the warehouse, a column is there that the design does not know, or a column has another type than the design says.
+  First data source: Design
+  First query: SELECT table_name, column_name, data_type FROM "Design"."Columns"
+  Second data source: Warehouse
+  # The design names types by family; the engine has its own names for them. The CASE maps
+  # one onto the other, so a difference means a different kind of value, not a different spelling.
+  Second query: |
+    SELECT table_name, column_name,
+           CASE
+             WHEN data_type IN ('TINYINT', 'SMALLINT', 'INTEGER', 'BIGINT') THEN 'integer'
+             WHEN data_type = 'DOUBLE' OR data_type LIKE 'DECIMAL%' THEN 'decimal'
+             WHEN data_type = 'VARCHAR' THEN 'text'
+             WHEN data_type = 'DATE' THEN 'date'
+             WHEN data_type = 'TIMESTAMP' THEN 'timestamp'
+             ELSE data_type
+           END AS data_type
+    FROM information_schema.columns
+    WHERE table_schema = 'Warehouse'
+  Expectation: sets match
+  Key: table_name, column_name
+  Sort data: true
+  Maximum errors logged: 20
+  Tags: structure
+
+#------------------------------------  A rule for every table  -----------------------------------#
+# A template: one test per table of the warehouse. A table delivered next month gets its test
+# without anybody editing this file.
+- Suite: Structure
+  Test case: Technical columns
+  Name: "%TABLE_NAME% has the column loaded_at"
+  Description: The table %TABLE_NAME% has no loaded_at column. Without it nobody can tell which load brought a row, and an incremental load cannot be checked.
+  Data source: Warehouse
+  Query: |
+    SELECT 'loaded_at' AS missing_column
+    WHERE NOT EXISTS (
+      SELECT 1
+      FROM information_schema.columns
+      WHERE table_schema = 'Warehouse' AND table_name = '%TABLE_NAME%' AND column_name = 'loaded_at')
+  Expectation: set is empty
+  Metadata: Warehouse tables
+  Tags: structure
+
+#-----------------------------------  Rules about the names  -------------------------------------#
+- Suite: Structure
+  Test case: Naming
+  Name: Column names are lower case with underscores
+  Description: A column name has a capital letter, a space or another character the naming rule does not allow. Every query that reads it needs quotes.
+  Data source: Warehouse
+  Query: |
+    SELECT table_name, column_name
+    FROM information_schema.columns
+    WHERE table_schema = 'Warehouse'
+      AND NOT regexp_full_match(column_name, '[a-z][a-z0-9_]*')
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: structure

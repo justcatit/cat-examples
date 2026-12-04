@@ -1,0 +1,94 @@
+# The pattern: before any clever test, the plain one. Is there data where data should be?
+#
+#   Query:        SELECT one row from where the data should be
+#   Expectation:  set is not empty
+#
+# The test passes on the first row, so it costs almost nothing. When it fails, nothing else
+# is worth running. Write it per file or table, for the newest day, and for a slice of the
+# business; add a count where the number is known.
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv
+
+- Name: Warehouse
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/warehouse/*.csv
+
+Queries:
+# Every CSV file of the data source is a table; the engine's own catalog lists them.
+# A file added to data/shop tomorrow is in this list tomorrow, and gets its smoke test.
+- Name: Files of the shop
+  Data source: Shop
+  Query: |
+    SELECT table_name AS TABLE_NAME
+    FROM information_schema.tables
+    WHERE table_schema = 'Shop'
+    ORDER BY table_name
+
+Tests:
+#------------------------------------------  Per file  -------------------------------------------#
+# A template: one test per row of "Files of the shop", five today.
+- Suite: Smoke
+  Test case: Every file
+  Name: "%TABLE_NAME% has rows"
+  Description: The file %TABLE_NAME%.csv has no rows. It was delivered empty, and every test that reads it will fail for the wrong reason.
+  Data source: Shop
+  Query: SELECT 1 FROM "Shop"."%TABLE_NAME%" LIMIT 1
+  Expectation: set is not empty
+  Metadata: Files of the shop
+  Tags: smoke
+
+#--------------------------------------  The newest day  -----------------------------------------#
+- Suite: Smoke
+  Test case: The newest day
+  Name: The newest order is at most two days old
+  Description: The newest order in the shop is more than two days old. Either nobody ordered, or the export of the orders stopped.
+  Data source: Shop
+  Query: |
+    SELECT max(order_date) AS newest_order
+    FROM "Shop"."orders"
+    HAVING max(order_date) < current_date - 2
+  Expectation: set is empty
+  Tags: smoke
+
+- Suite: Smoke
+  Test case: The newest day
+  Name: The newest day of the shop reached the warehouse
+  Description: The warehouse has no order of the shop's newest day. The last load did not run, or it ran on old data.
+  Data source: Warehouse
+  # Both data sources are files, loaded into the same in-memory database, so one query can read both.
+  Query: |
+    SELECT 1
+    FROM "Warehouse"."fact_orders"
+    WHERE order_date = (SELECT max(order_date) FROM "Shop"."orders")
+    LIMIT 1
+  Expectation: set is not empty
+  Tags: smoke
+
+#-------------------------------------------  Counts  --------------------------------------------#
+- Suite: Smoke
+  Test case: Counts
+  Name: The shop has between 150 and 250 orders
+  Description: The orders file holds far fewer or far more orders than half a year of this shop does. A part of the export is missing, or it was exported twice.
+  Data source: Shop
+  # A count always returns one row, so it is tested with "set is empty" and HAVING, not with "set is not empty".
+  Query: |
+    SELECT count(*) AS orders
+    FROM "Shop"."orders"
+    HAVING count(*) NOT BETWEEN 150 AND 250
+  Expectation: set is empty
+  Tags: smoke
+
+- Suite: Smoke
+  Test case: Counts
+  Name: Orders come in five statuses
+  Description: The orders carry more or fewer distinct statuses than the five the shop knows. A new status appeared, or one is misspelt.
+  Data source: Shop
+  Query: SELECT DISTINCT status FROM "Shop"."orders"
+  Expectation: set row count
+  Expected row count: 5
+  Tags: smoke

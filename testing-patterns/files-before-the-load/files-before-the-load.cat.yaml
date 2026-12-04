@@ -1,0 +1,141 @@
+# The pattern: a partner delivers a file every day, and it is checked before anybody loads
+# it. Is it there, does it have the agreed columns, are the values of the agreed shape, and
+# do its totals match what the partner declares in the control workbook sent with it?
+#
+# A file that fails here is sent back. A file that is loaded first and checked afterwards has
+# already spread its mistakes into the warehouse and the reports.
+
+Data sources:
+# The delivery of 1 July 2026: the orders a marketplace sold for the shop.
+- Name: Delivery
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/delivery/orders_*.csv
+
+# The control workbook the marketplace sends with every delivery: how many rows, which total.
+- Name: Control
+  Provider: Excel@2
+  Technology: Excel
+  Connection string: ../../data/delivery/control.xlsx
+  Normalize column names: true
+
+# The products the shop sells, to check the product ids of the delivery against.
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/products.csv
+
+Tests:
+#-----------------------------------------  The file  --------------------------------------------#
+# A missing file does not stop the run: this test fails, and the tests that read the file
+# end with Error.
+- Suite: Delivery
+  Test case: The file
+  Name: The orders file of 1 July is there
+  Description: The delivery has no orders file for 1 July 2026. The marketplace did not send it, or sent it under another name.
+  Data source: Delivery
+  Query: |
+    SELECT table_name
+    FROM information_schema.tables
+    WHERE table_schema = 'Delivery' AND table_name = 'orders_2026-07-01'
+  Expectation: set is not empty
+  Tags: delivery
+
+- Suite: Delivery
+  Test case: The file
+  Name: The orders file has rows
+  Description: The orders file of the delivery is empty. The marketplace sent the file, but no order in it.
+  Data source: Delivery
+  Query: SELECT 1 FROM "Delivery"."orders_2026-07-01" LIMIT 1
+  Expectation: set is not empty
+  Tags: delivery
+
+- Suite: Delivery
+  Test case: The file
+  Name: The orders file has the agreed columns, in the agreed order
+  Description: A column of the orders file is missing, renamed, added or in another place than agreed with the marketplace. A load that reads columns by position would put values into the wrong columns.
+  First data source: Delivery
+  First query: |
+    SELECT * FROM (VALUES
+      (1, 'order_ref'), (2, 'order_date'), (3, 'product_id'), (4, 'quantity'), (5, 'amount')
+    ) AS agreed (position, column_name)
+    ORDER BY position
+  Second data source: Delivery
+  Second query: |
+    SELECT ordinal_position, column_name
+    FROM information_schema.columns
+    WHERE table_schema = 'Delivery' AND table_name = 'orders_2026-07-01'
+    ORDER BY ordinal_position
+  Expectation: sets match
+  # A key may be a column's position. Here the first column has another name in each query.
+  Key: 1
+  Maximum errors logged: 10
+  Tags: delivery
+
+#-----------------------------------------  The values  ------------------------------------------#
+- Suite: Delivery
+  Test case: The values
+  Name: Every order date is a date written as agreed
+  Description: An order date is not written as yyyy-mm-dd, the format agreed with the marketplace. The load would read it as another date, or not at all.
+  Data source: Delivery
+  # One value in another format is enough for the whole column to be read as text, so the
+  # column is checked as text.
+  Query: |
+    SELECT order_ref, order_date
+    FROM "Delivery"."orders_2026-07-01"
+    WHERE NOT regexp_full_match(CAST(order_date AS VARCHAR), '\d{4}-\d{2}-\d{2}')
+       OR TRY_CAST(order_date AS DATE) IS NULL
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: delivery
+
+- Suite: Delivery
+  Test case: The values
+  Name: Every product is one the shop sells
+  Description: An order of the delivery is for a product id the shop does not know.
+  Data source: Delivery
+  Query: |
+    SELECT d.order_ref, d.product_id
+    FROM "Delivery"."orders_2026-07-01" AS d
+    LEFT JOIN "Shop"."products" AS p ON p.product_id = d.product_id
+    WHERE p.product_id IS NULL
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: delivery
+
+- Suite: Delivery
+  Test case: The values
+  Name: Quantities are whole numbers from 1 to 10
+  Description: An order of the delivery has a quantity that is not a whole number, or is zero, negative, or larger than the marketplace allows.
+  Data source: Delivery
+  Query: |
+    SELECT order_ref, quantity
+    FROM (
+      SELECT order_ref, quantity, TRY_CAST(quantity AS DOUBLE) AS q
+      FROM "Delivery"."orders_2026-07-01"
+    )
+    WHERE q IS NULL OR q <> floor(q) OR q NOT BETWEEN 1 AND 10
+  Expectation: set is empty
+  Maximum errors logged: 10
+  Tags: delivery
+
+#---------------------------------------  The control totals  ------------------------------------#
+- Suite: Delivery
+  Test case: The control totals
+  Name: The file matches the control workbook
+  Description: The number of rows or the sum of the amounts in the orders file differs from what the marketplace declares in control.xlsx. A part of the file is missing, or the declaration is wrong.
+  # One test across two files: the first query reads the workbook, the second the CSV file.
+  First data source: Control
+  First query: |
+    SELECT file, rows, total_amount
+    FROM "Control"."Control"
+    WHERE file = 'orders_2026-07-01.csv'
+  Second data source: Delivery
+  Second query: |
+    SELECT 'orders_2026-07-01.csv' AS file, count(*) AS rows, round(sum(amount), 2) AS total_amount
+    FROM "Delivery"."orders_2026-07-01"
+  Expectation: sets match
+  Key: file
+  Tolerance: 0.01
+  Maximum errors logged: 10
+  Tags: delivery

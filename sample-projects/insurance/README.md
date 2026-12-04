@@ -76,6 +76,12 @@ column a query can name without quotes: `Policy No` is `Policy_No` in the SQL.
   `second contains first`) with `Key`, `Sort data` and `Tolerance`. What these do is in
   [Expectations](https://docs.justcat.it/reference/tests/expectations/overview/) and
   [Test properties](https://docs.justcat.it/reference/tests/properties/).
+- **`Provider` and `Technology`** are in every data source. The provider is how CAT
+  connects: here [`Excel@2`](https://docs.justcat.it/reference/data-sources/providers/excel-2/), which loads workbooks into an
+  in-memory DuckDB database, so the queries are DuckDB SQL. The number after `@` is the
+  provider's version ([why providers have versions](https://docs.justcat.it/reference/data-sources/providers/introduction/#versions)).
+  `Technology` is only the name CAT Studio shows for the data source; a run does not read
+  it ([Technologies](https://docs.justcat.it/reference/data-sources/technologies/)).
 
 ## Break it and watch the tests find it
 

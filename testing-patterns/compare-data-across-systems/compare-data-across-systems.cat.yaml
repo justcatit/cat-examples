@@ -1,0 +1,129 @@
+# The pattern: two systems should hold the same data. One test, two queries, one on each
+# system, and CAT compares what comes back, row by row and column by column.
+#
+#   First data source + First query     the warehouse
+#   Second data source + Second query   the shop
+#   Expectation                         sets match, or contains
+#
+# Climb the ladder as far as the question needs. Each rung costs more and proves more:
+#   1. counts per table   2. counts and sums per day   3. the ids   4. the full rows
+#
+# The rules that make it work:
+# - The columns are compared by position, not by name. Both queries return the same number
+#   of columns, in the same order; the names may differ.
+# - Both sets come sorted the same way: ORDER BY in both queries, or "Sort data: true".
+# - A Key names the columns that identify a row. With it, the failure message shows a row
+#   that differs as a pair, with the differing values marked, apart from rows that are missing.
+
+Data sources:
+- Name: Shop
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/shop/*.csv
+
+- Name: Warehouse
+  Provider: Csv@2
+  Technology: Csv
+  Connection string: ../../data/warehouse/*.csv
+
+Tests:
+#----------------------------------  Rung 1: counts per table  -----------------------------------#
+- Suite: Reconciliation
+  Test case: Counts
+  Name: Every table has as many rows as in the shop
+  Description: A table of the warehouse has more or fewer rows than the same data in the shop. The table named in the message lost rows or gained some.
+  First data source: Warehouse
+  First query: |
+    SELECT 'customers' AS what, count(*) AS row_count FROM "Warehouse"."dim_customer"
+    UNION ALL SELECT 'order lines', count(*) FROM "Warehouse"."fact_order_lines"
+    UNION ALL SELECT 'orders', count(*) FROM "Warehouse"."fact_orders"
+    ORDER BY what
+  Second data source: Shop
+  Second query: |
+    SELECT 'customers' AS what, count(*) AS row_count FROM "Shop"."customers"
+    UNION ALL SELECT 'order lines', count(*) FROM "Shop"."order_lines"
+    UNION ALL SELECT 'orders', count(*) FROM "Shop"."orders"
+    ORDER BY what
+  Expectation: sets match
+  Key: what
+  Maximum errors logged: 10
+  Tags: reconciliation
+
+#----------------------------  Rung 2: counts and sums per day  ----------------------------------#
+- Suite: Reconciliation
+  Test case: Per day
+  Name: Orders and their totals per day match the shop
+  Description: On the days in the message the warehouse holds a different number of orders, or a different sum of their totals, than the shop.
+  First data source: Warehouse
+  First query: |
+    SELECT order_date, count(*) AS orders, round(sum(order_total), 2) AS total
+    FROM "Warehouse"."fact_orders"
+    GROUP BY order_date
+    ORDER BY order_date
+  Second data source: Shop
+  Second query: |
+    SELECT order_date, count(*) AS orders, round(sum(total), 2) AS total
+    FROM "Shop"."orders"
+    GROUP BY order_date
+    ORDER BY order_date
+  Expectation: sets match
+  Key: order_date
+  # Two sums that differ by less than a cent still match.
+  Tolerance: 0.01
+  Maximum errors logged: 20
+  Tags: reconciliation
+
+#----------------------------------------  Rung 3: the ids  --------------------------------------#
+- Suite: Reconciliation
+  Test case: The ids
+  Name: Every order of the shop is in the warehouse
+  Description: An order of the shop is not in the warehouse. Its revenue is missing from every report.
+  # "contains": every row of the second set must be in the first. The first may hold more.
+  First data source: Warehouse
+  First query: SELECT DISTINCT order_id FROM "Warehouse"."fact_orders" ORDER BY order_id
+  Second data source: Shop
+  Second query: SELECT order_id FROM "Shop"."orders" ORDER BY order_id
+  Expectation: first contains second
+  Key: order_id
+  Maximum errors logged: 10
+  Tags: reconciliation
+
+#-------------------------------------  Rung 4: the full rows  -----------------------------------#
+- Suite: Reconciliation
+  Test case: Full rows
+  Name: Customers in the warehouse equal the shop
+  Description: A customer in the warehouse differs from the shop, or is only on one side. The values marked in the message are the ones that differ.
+  First data source: Warehouse
+  First query: |
+    SELECT customer_id, customer_name, email, country, created_on
+    FROM "Warehouse"."dim_customer"
+  Second data source: Shop
+  Second query: |
+    SELECT customer_id, name, email, country, created_on
+    FROM "Shop"."customers"
+  Expectation: sets match
+  Key: customer_id
+  # No ORDER BY in the queries: CAT sorts both sets itself, by the key.
+  Sort data: true
+  Maximum errors logged: 10
+  Tags: reconciliation
+
+- Suite: Reconciliation
+  Test case: Full rows
+  Name: Orders in the warehouse equal the shop
+  Description: An order in the warehouse differs from the shop, or is only on one side. The values marked in the message are the ones that differ.
+  First data source: Warehouse
+  First query: |
+    SELECT order_id, order_date, order_status, order_total
+    FROM "Warehouse"."fact_orders"
+    ORDER BY order_id
+  Second data source: Shop
+  Second query: |
+    SELECT order_id, order_date, status, total
+    FROM "Shop"."orders"
+    ORDER BY order_id
+  Expectation: sets match
+  Key: order_id
+  Tolerance: 0.01
+  Maximum errors logged: 20
+  Tags: reconciliation
