@@ -1,0 +1,42 @@
+# Runs the insurance sample project every night. The schedule is in UTC unless it has a
+# timezone, and GitHub runs scheduled workflows only from the default branch. In a public
+# repository GitHub turns scheduled workflows off after 60 days without activity, and in a
+# fork they are off until you enable them in the Actions tab.
+name: CAT tests every night
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 2 * * *"   # every night at 2:00 UTC
+      # timezone: "Europe/London"   # an IANA time zone, to run at 2:00 in that time zone instead
+
+permissions:
+  contents: read
+
+jobs:
+  cat:
+    runs-on: ubuntu-latest
+    env:
+      CAT_VERSION: ${{ vars.CAT_VERSION }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install CAT CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -e
+          curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz"
+          curl -fLO "https://docs.justcat.it/releases/cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+          sha256sum -c "cat-cli-${CAT_VERSION}-linux-x64.tar.gz.sha256"
+          mkdir -p "$HOME/.local/opt/catcli" "$HOME/.local/bin"
+          tar -xzf "cat-cli-${CAT_VERSION}-linux-x64.tar.gz" -C "$HOME/.local/opt/catcli"
+          ln -sfn "$HOME/.local/opt/catcli/catcli" "$HOME/.local/bin/catcli"
+          export PATH="$HOME/.local/bin:$PATH"
+          catcli --version
+          # the next steps find catcli on the PATH
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Run the tests
+        env:
+          CAT_LICENSE_KEY: ${{ secrets.CAT_LICENSE_KEY }}
+        run: catcli run -p sample-projects/insurance/tests/insurance.cat.yaml -l Error

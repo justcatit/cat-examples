@@ -1,0 +1,4 @@
+# crontab -e, as the user whose home holds the key file. Every night at 2:15.
+# Full paths: cron does not read your profile and usually does not have your PATH.
+# The log redirect matters: without it cron mails the output or drops it.
+15 2 * * * /opt/cat-examples/integrations/cron/run-tests.sh >> "$HOME/cat-examples-tests.log" 2>&1
